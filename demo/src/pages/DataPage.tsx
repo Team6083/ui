@@ -1,4 +1,4 @@
-import { Badge, Button, createListCollection, HStack, Portal, Select, Stack, Switch, Text } from "@chakra-ui/react"
+import { Badge, Button, createListCollection, HStack, Link, Portal, Select, Stack, Switch, Text } from "@chakra-ui/react"
 import { DataTable, EmptyState, FactList, FilterBar, MemberAvatar, TitleBar, SelectionBar, toaster, Totals, type DataColumn, type DataSort } from "@team6083/ui"
 import { useMemo, useState } from "react"
 import { LuCheck, LuEye, LuSearchX, LuShoppingCart, LuX } from "react-icons/lu"
@@ -11,8 +11,10 @@ const statuses = createListCollection({
   items: (Object.keys(STATUS_LABEL) as ItemStatus[]).map((value) => ({ value, label: STATUS_LABEL[value] })),
 })
 
+const itemUrl = (item: Item) => `#items/${item.id}`
+
 const COLUMNS: DataColumn<Item>[] = [
-  { key: "name", header: "Item", priority: "primary", sortValue: (item) => item.name, cell: (item) => item.name },
+  { key: "name", header: "Item", priority: "primary", sortValue: (item) => item.name, cell: (item) => <Link href={itemUrl(item)}>{item.name}</Link> },
   {
     key: "requester",
     header: "Requested by",
@@ -67,7 +69,7 @@ export function DataPage() {
       <Example
         title="FilterBar, DataTable and SelectionBar"
         framed={false}
-        description="Search and one 篩選 button instead of a row of selects; rows grouped under headings; pick rows by row, group or all, then act on them in the bar that appears at the bottom. Each row's own actions sit in its ⋯ menu. Click a header to sort (ascending, descending, off; on a phone use the sort select above the cards), and use the pager under the table; picks stay when you change page, and the header checkbox picks the current page. Sorting and paging are controlled, so the app can keep them in the URL or send them to a server."
+        description="Search and one 篩選 button instead of a row of selects; rows grouped under headings; pick rows by row, group or all, then act on them in the bar that appears at the bottom. Each row's own actions sit in its ⋯ menu; click anywhere else on a row to open it (⌘/ctrl-click for a new tab), or Tab to the item's link. Click a header to sort (ascending, descending, off; on a phone use the sort select above the cards), and use the pager under the table; picks stay when you change page, and the header checkbox picks the current page. Sorting and paging are controlled, so the app can keep them in the URL or send them to a server."
         code={`
 <FilterBar
   search={{ value: search, onChange: setSearch }}
@@ -77,6 +79,12 @@ export function DataPage() {
 >
   <Select.Root …>{/* filter fields */}</Select.Root>
 </FilterBar>
+
+// The name links to the item, for keyboards, screen readers and opening it in a new tab.
+const columns = [
+  { key: "name", header: "Item", priority: "primary", cell: (item) => <Link href={itemUrl(item)}>{item.name}</Link> },
+  …
+]
 
 <DataTable
   rows={rows}
@@ -90,6 +98,8 @@ export function DataPage() {
     { value: "view", label: "View", icon: <LuEye />, onSelect: () => open(item) },
     { value: "cancel", label: "Cancel", icon: <LuX />, danger: true, onSelect: () => cancel(item) },
   ]}
+  // The whole row opens the item; the checkbox, the ⋯ menu and the name's link keep their own clicks.
+  onRowClick={(item, e) => (e.metaKey || e.ctrlKey ? window.open(itemUrl(item)) : navigate(itemUrl(item)))}
   empty={<EmptyState title="Nothing matches" />}
 />
 
@@ -153,6 +163,7 @@ export function DataPage() {
               { value: "approve", label: "Approve", icon: <LuCheck />, disabled: item.status !== "requested", onSelect: () => act(`Approved ${item.name}`) },
               { value: "cancel", label: "Cancel", icon: <LuX />, danger: true, onSelect: () => act(`Cancelled ${item.name}`) },
             ]}
+            onRowClick={(item, e) => (e.metaKey || e.ctrlKey ? window.open(itemUrl(item)) : toaster.create({ title: `Opened ${item.name}` }))}
             empty={<EmptyState icon={<LuSearchX />} title="Nothing matches" description="Try another search or clear the filters." />}
           />
 

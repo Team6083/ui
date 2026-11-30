@@ -1,7 +1,7 @@
 "use client"
 
 import { Box, ButtonGroup, Button, Checkbox, Flex, HStack, IconButton, Menu, NativeSelect, Pagination, Portal, Table, Text, useChakraContext, type TableRootProps } from "@chakra-ui/react"
-import { Fragment, useEffect, useRef, type ReactNode } from "react"
+import { Fragment, useEffect, useRef, type MouseEvent, type ReactNode } from "react"
 import { LuArrowDown, LuArrowUp, LuArrowUpDown, LuChevronLeft, LuChevronRight, LuEllipsis } from "react-icons/lu"
 
 import { useUiLocale, useUiMessages } from "../i18n.js"
@@ -81,6 +81,18 @@ export interface DataTableProps<T> extends Omit<TableRootProps, "children" | "ro
   pagination?: DataPagination
   /** A row's actions, folded into one ⋯ menu at the end of the row. */
   rowActions?: (row: T) => RowAction[]
+  /**
+   * Makes the whole row clickable with a pointer, e.g. to open the record;
+   * `event.metaKey`/`ctrlKey` tell a click meant for a new tab apart. Clicks
+   * that do not count: on what is interactive inside the row (links, buttons,
+   * inputs, the checkbox, the ⋯ menu, anything under `data-row-click-ignore`,
+   * which compound widgets such as a slider need), ones that end a drag
+   * selecting text, and ones that close an open menu or popover.
+   *
+   * Rows take no focus: keyboard and screen reader users open the record
+   * through a link in the row, so keep one (usually the `primary` column).
+   */
+  onRowClick?: (row: T, event: MouseEvent<HTMLTableRowElement>) => void
   /** Splits the rows under group headings (e.g. by vendor), in first-seen order. */
   groupBy?: (row: T) => string
   /** Gets all of the group's rows, not just the ones on this page. */
@@ -158,6 +170,56 @@ const cardCheckboxCell = {
   py: { base: "0", md: "2" },
 } as const
 
+// What a click inside a row lands on that does its own thing, so the row does not take the click as well.
+// Parts with no role of their own (a slider's track, an editable's preview) need `data-row-click-ignore`.
+const interactive = [
+  "a[href]",
+  "button",
+  "input",
+  "select",
+  "textarea",
+  "label",
+  "summary",
+  "audio[controls]",
+  "video[controls]",
+  "[contenteditable]:not([contenteditable='false'])",
+  ...[
+    "button",
+    "link",
+    "checkbox",
+    "radio",
+    "switch",
+    "slider",
+    "spinbutton",
+    "combobox",
+    "textbox",
+    "searchbox",
+    "tab",
+    "option",
+    "treeitem",
+    "menuitem",
+    "menuitemcheckbox",
+    "menuitemradio",
+  ].map((role) => `[role=${role}]`),
+  "[data-row-click-ignore]",
+].join(",")
+
+// Open menus, popovers and selects (Chakra's, and the ones apps put in cells); tooltips close on their own and do not count.
+const openOverlay = "[data-scope][data-part=content][data-state=open]:not([data-scope=tooltip]):not([data-scope=hover-card])"
+
+function isRowOwnClick(e: MouseEvent<HTMLTableRowElement>, overlayOpenAtPress: boolean) {
+  const row = e.currentTarget
+  const target = e.target
+  // A click outside an open menu is there to close it, not to open the row it lands on.
+  if (overlayOpenAtPress) return false
+  // React events bubble out of portals: a click in a row's ⋯ menu reaches the row, though the menu is not in it.
+  if (!(target instanceof Element) || !row.contains(target)) return false
+  const hit = target.closest(interactive)
+  if (hit && row.contains(hit)) return false
+  // A drag that selected text ends in a click, even when it started in another row; that is someone copying, not opening.
+  return !window.getSelection()?.toString().trim()
+}
+
 function sortArrow(dir: "asc" | "desc" | null) {
   return dir === "asc" ? <LuArrowUp /> : dir === "desc" ? <LuArrowDown /> : <LuArrowUpDown opacity="0.4" />
 }
@@ -181,6 +243,7 @@ export function DataTable<T>({
   sort,
   pagination,
   rowActions,
+  onRowClick,
   groupBy,
   groupLabel,
   empty,
@@ -224,6 +287,19 @@ export function DataTable<T>({
   useEffect(() => {
     if (loaded && requestedPage !== undefined && requestedPage > pageCount) paginationRef.current?.onPageChange(pageCount)
   }, [requestedPage, pageCount, loaded])
+
+  // Whether a menu or popover was open when the press began. Read on window in the capture phase, before
+  // any overlay's outside-press handling can close it, so the click that follows knows it was a closing click.
+  const overlayOpenAtPress = useRef(false)
+  const rowsClickable = onRowClick !== undefined
+  useEffect(() => {
+    if (!rowsClickable) return
+    const onPress = () => {
+      overlayOpenAtPress.current = document.querySelector(openOverlay) !== null
+    }
+    window.addEventListener("pointerdown", onPress, true)
+    return () => window.removeEventListener("pointerdown", onPress, true)
+  }, [rowsClickable])
 
   if (rows.length === 0 && empty) return <Box {...blockStyle}>{empty}</Box>
 
@@ -440,9 +516,25 @@ export function DataTable<T>({
                   const actions = rowActions?.(row) ?? []
                   const canPick = selection && (selection.canSelect?.(row) ?? true)
                   return (
-                    <Table.Row key={id} css={cardRow} data-selected={selected.has(id) ? "" : undefined} _selected={{ bg: "brand.subtle/40" }}>
+                    <Table.Row
+                      key={id}
+                      css={cardRow}
+                      data-selected={selected.has(id) ? "" : undefined}
+                      _selected={{ bg: "brand.subtle/40" }}
+                      // Not Table.Root's `interactive` variant: that would light up the group headings too.
+                      // A light hover, so the ⋯ button's darker one still shows on top of it.
+                      // A picked row keeps its tint under the pointer, a shade darker.
+                      {...(onRowClick && {
+                        cursor: "pointer",
+                        _hover: { bg: "bg.subtle", _selected: { bg: "brand.subtle/60" } },
+                        onClick: (e: MouseEvent<HTMLTableRowElement>) => {
+                          if (isRowOwnClick(e, overlayOpenAtPress.current)) onRowClick(row, e)
+                        },
+                      })}
+                    >
                       {selection && (
-                        <Table.Cell css={canPick ? cardCheckboxCell : unlabeledCell} data-label="" w={{ md: "10" }} display={canPick ? undefined : { base: "none", md: "table-cell" }}>
+                        // The checkbox's whole cell is its target, so a near miss picks nothing rather than opening the row.
+                        <Table.Cell data-row-click-ignore={canPick ? "" : undefined} css={canPick ? cardCheckboxCell : unlabeledCell} data-label="" w={{ md: "10" }} display={canPick ? undefined : { base: "none", md: "table-cell" }}>
                           {canPick && checkbox(selected.has(id), m.selectRow, (on) => toggle([id], on))}
                         </Table.Cell>
                       )}
@@ -470,11 +562,17 @@ export function DataTable<T>({
                         )
                       })}
                       {rowActions && (
-                        <Table.Cell css={unlabeledCell} data-label="" w={{ md: "10" }} textAlign="end" position={{ base: "absolute", md: "static" }} top="1" right="1">
+                        <Table.Cell data-row-click-ignore={actions.length > 0 ? "" : undefined} css={unlabeledCell} data-label="" w={{ md: "10" }} textAlign="end" position={{ base: "absolute", md: "static" }} top="1" right="1">
                           {actions.length > 0 && (
                             <Menu.Root positioning={{ placement: "bottom-end" }}>
                               <Menu.Trigger asChild>
-                                <IconButton size="xs" variant="ghost" aria-label={m.rowActions}>
+                                <IconButton
+                                  size="xs"
+                                  variant="ghost"
+                                  aria-label={m.rowActions}
+                                  // On a clickable row, which already lights up under the pointer, the button's own hover goes two steps darker.
+                                  {...(onRowClick && { _hover: { bg: "bg.emphasized" }, _expanded: { bg: "bg.emphasized" } })}
+                                >
                                   <LuEllipsis />
                                 </IconButton>
                               </Menu.Trigger>
