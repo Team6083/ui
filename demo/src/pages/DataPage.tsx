@@ -29,7 +29,8 @@ const COLUMNS: DataColumn<Item>[] = [
   },
   { key: "status", header: "Status", cell: (item) => <Badge colorPalette={STATUS_COLOR[item.status]}>{STATUS_LABEL[item.status]}</Badge> },
   { key: "quantity", header: "Qty", numeric: true, sortValue: (item) => item.quantity, cell: (item) => item.quantity },
-  { key: "unitPrice", header: "Unit price", numeric: true, sortValue: (item) => item.unitPrice, cell: (item) => formatMoney(item.unitPrice) },
+  // No subsystem: the card leaves the line out, the table shows emptyCell.
+  { key: "subsystem", header: "Subsystem", sortValue: (item) => item.subsystem ?? null, cell: (item) => item.subsystem },
   { key: "total", header: "Total", numeric: true, sortValue: (item) => item.quantity * item.unitPrice, cell: (item) => formatMoney(item.quantity * item.unitPrice) },
 ]
 
@@ -100,6 +101,7 @@ const columns = [
   ]}
   // The whole row opens the item; the checkbox, the ⋯ menu and the name's link keep their own clicks.
   onRowClick={(item, e) => (e.metaKey || e.ctrlKey ? window.open(itemUrl(item)) : navigate(itemUrl(item)))}
+  emptyCell="—" // in the table; a card leaves out a line whose cell returns null
   empty={<EmptyState title="Nothing matches" />}
 />
 
@@ -164,6 +166,7 @@ const columns = [
               { value: "cancel", label: "Cancel", icon: <LuX />, danger: true, onSelect: () => act(`Cancelled ${item.name}`) },
             ]}
             onRowClick={(item, e) => (e.metaKey || e.ctrlKey ? window.open(itemUrl(item)) : toaster.create({ title: `Opened ${item.name}` }))}
+            emptyCell="—"
             empty={<EmptyState icon={<LuSearchX />} title="Nothing matches" description="Try another search or clear the filters." />}
           />
 

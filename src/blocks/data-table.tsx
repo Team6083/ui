@@ -1,6 +1,6 @@
 "use client"
 
-import { Box, ButtonGroup, Button, Checkbox, Flex, HStack, IconButton, Menu, NativeSelect, Pagination, Portal, Table, Text, useChakraContext, type TableRootProps } from "@chakra-ui/react"
+import { Box, ButtonGroup, Button, Checkbox, Flex, HStack, IconButton, Menu, NativeSelect, Pagination, Portal, Table, Text, useChakraContext, VisuallyHidden, type TableRootProps } from "@chakra-ui/react"
 import { Fragment, useEffect, useRef, type MouseEvent, type ReactNode } from "react"
 import { LuArrowDown, LuArrowUp, LuArrowUpDown, LuChevronLeft, LuChevronRight, LuEllipsis } from "react-icons/lu"
 
@@ -31,6 +31,15 @@ export interface DataColumn<T> {
   header: ReactNode
   /** The header as text, for the label in front of the value on a phone; defaults to `header` when it is a string. */
   label?: string
+  /**
+   * Return `null`, `undefined`, `false` or `""` when the row has no value: the
+   * card on a phone then leaves out the whole line, label included, and the
+   * table shows the table's `emptyCell`. The `primary` column's line stays
+   * (showing `emptyCell` when it has no value), and so does one line on a card
+   * that would otherwise have none. Anything else counts as a value, `0`
+   * included; the table cannot see what a component renders, so return `null`
+   * rather than an empty list or a component that renders nothing.
+   */
   cell: (row: T) => ReactNode
   /**
    * Makes the header a sort button (needs the table's `sort`): the value rows
@@ -99,6 +108,8 @@ export interface DataTableProps<T> extends Omit<TableRootProps, "children" | "ro
   groupLabel?: (key: string, rows: T[]) => ReactNode
   /** Shown instead of the table when there are no rows, e.g. an EmptyState. */
   empty?: ReactNode
+  /** Shown in a cell whose column has no value for the row (see `DataColumn.cell`), e.g. "—"; empty by default. */
+  emptyCell?: ReactNode
   /** Names the table for screen readers. */
   "aria-label"?: string
 }
@@ -161,14 +172,20 @@ const cardCell = {
 // A card's name and checkbox have no label: they start at the left, with no empty label taking up the gap.
 const unlabeledCell = { ...cardCell, justifyContent: "flex-start", _before: { content: "none" } } as const
 
-// On a card the checkbox sits at the top left, beside the first line, instead of on a line of its own.
-const cardCheckboxCell = {
-  ...unlabeledCell,
+// On a card the checkbox and the ⋯ button sit beside the first line instead of on lines of their own.
+// Each takes a box one line high where the first line starts (the card's py 2 plus the cell's py 1),
+// and centers in it, so it lines up with that line's text whatever the table's size.
+const cardCorner = {
   position: { base: "absolute", md: "static" },
-  insetStart: "3",
-  top: "2.5",
+  top: "3",
+  h: { base: "1lh", md: "auto" },
   py: { base: "0", md: "2" },
+  alignItems: "center",
 } as const
+
+const cardCheckboxCell = { ...unlabeledCell, ...cardCorner, insetStart: "3" } as const
+
+const cardActionsCell = { ...unlabeledCell, ...cardCorner, justifyContent: "flex-end", insetEnd: "1" } as const
 
 // What a click inside a row lands on that does its own thing, so the row does not take the click as well.
 // Parts with no role of their own (a slider's track, an editable's preview) need `data-row-click-ignore`.
@@ -220,6 +237,8 @@ function isRowOwnClick(e: MouseEvent<HTMLTableRowElement>, overlayOpenAtPress: b
   return !window.getSelection()?.toString().trim()
 }
 
+const hasValue = (v: ReactNode) => v !== null && v !== undefined && v !== false && v !== ""
+
 function sortArrow(dir: "asc" | "desc" | null) {
   return dir === "asc" ? <LuArrowUp /> : dir === "desc" ? <LuArrowDown /> : <LuArrowUpDown opacity="0.4" />
 }
@@ -247,6 +266,7 @@ export function DataTable<T>({
   groupBy,
   groupLabel,
   empty,
+  emptyCell,
   ...rest
 }: DataTableProps<T>) {
   const m = useUiMessages().data
@@ -325,7 +345,9 @@ export function DataTable<T>({
   const hideSecondary = (c: DataColumn<T>) => (c.priority === "secondary" ? { hideBelow: "lg" as const } : {})
 
   const checkbox = (checked: boolean | "indeterminate", label: string, onChange: (on: boolean) => void) => (
-    <Checkbox.Root size="sm" checked={checked} onCheckedChange={(e) => onChange(e.checked === true)} aria-label={label}>
+    // One line high, with the box centered in it: the root's own `verticalAlign: top` would otherwise
+    // leave its 16px box at the top of the 20px line, above the text beside it.
+    <Checkbox.Root size="sm" h="1lh" checked={checked} onCheckedChange={(e) => onChange(e.checked === true)} aria-label={label}>
       <Checkbox.HiddenInput />
       <Checkbox.Control />
     </Checkbox.Root>
@@ -502,11 +524,11 @@ export function DataTable<T>({
                 {groupBy && (
                   <Table.Row display={{ base: "flex", md: "table-row" }} alignItems="center" gap="2" mb={{ base: "2", md: "0" }}>
                     {selection && (
-                      <Table.Cell borderBottomWidth={{ base: "0", md: "1px" }} px={{ base: "0", md: cellPx }} pt={{ md: "4" }}>
+                      <Table.Cell borderBottomWidth={{ base: "0", md: "1px" }} px={{ base: "0", md: cellPx }} py={{ md: "3" }}>
                         {groupIds.length > 0 && checkbox(allState(groupIds), m.selectAll, (on) => toggle(groupIds, on))}
                       </Table.Cell>
                     )}
-                    <Table.Cell colSpan={groupSpan} fontWeight="semibold" borderBottomWidth={{ base: "0", md: "1px" }} px={{ base: "0", md: cellPx }} pt={{ md: "4" }}>
+                    <Table.Cell colSpan={groupSpan} fontWeight="semibold" borderBottomWidth={{ base: "0", md: "1px" }} px={{ base: "0", md: cellPx }} py={{ md: "3" }}>
                       {groupLabel ? groupLabel(key, fullGroups.get(key) ?? groupRowsList) : key}
                     </Table.Cell>
                   </Table.Row>
@@ -515,6 +537,15 @@ export function DataTable<T>({
                   const id = getRowId(row)
                   const actions = rowActions?.(row) ?? []
                   const canPick = selection && (selection.canSelect?.(row) ?? true)
+                  const values = columns.map((c) => c.cell(row))
+                  // A card shows a column's line unless the column is secondary (hidden below lg) or has no value here; the primary line always stays.
+                  const onCard = columns.map((c, i) => c.priority === "primary" || (c.priority !== "secondary" && hasValue(values[i])))
+                  // A card with no line would be only its padding, too short for its checkbox and ⋯ button: keep the first line it can show.
+                  if (!onCard.includes(true)) {
+                    const fallback = columns.findIndex((c) => c.priority !== "secondary")
+                    if (fallback >= 0) onCard[fallback] = true
+                  }
+                  const firstOnCard = onCard.indexOf(true)
                   return (
                     <Table.Row
                       key={id}
@@ -541,14 +572,18 @@ export function DataTable<T>({
                       {columns.map((c, i) => {
                         const label = c.label ?? (typeof c.header === "string" ? c.header : "")
                         const primary = c.priority === "primary"
+                        const value = values[i]
+                        const first = i === firstOnCard
                         return (
                           <Table.Cell
                             key={c.key}
                             css={primary ? unlabeledCell : cardCell}
                             data-label={primary ? "" : label}
+                            // A line with nothing to say leaves the card; the table keeps the cell so the columns line up.
+                            display={onCard[i] || c.priority === "secondary" ? undefined : { base: "none", md: "table-cell" }}
                             // The card's first line leaves room for the checkbox at its top left and the ⋯ button at its top right.
-                            ps={i === 0 && canPick ? { base: "7", md: cellPx } : undefined}
-                            pe={i === 0 && rowActions ? { base: "8", md: cellPx } : undefined}
+                            ps={first && canPick ? { base: "7", md: cellPx } : undefined}
+                            pe={first && rowActions ? { base: "8", md: cellPx } : undefined}
                             textAlign={c.numeric ? "end" : "start"}
                             fontVariantNumeric={c.numeric ? "tabular-nums" : undefined}
                             whiteSpace={c.numeric ? "nowrap" : undefined}
@@ -556,13 +591,23 @@ export function DataTable<T>({
                             {...hideSecondary(c)}
                           >
                             <Text as="span" textAlign={c.numeric ? "end" : primary ? "start" : { base: "end", md: "start" }} minW="0" overflowWrap={{ base: "anywhere", md: "normal" }}>
-                              {c.cell(row)}
+                              {hasValue(value) ? (
+                                value
+                              ) : (
+                                // A screen reader says "no value" rather than reading out the dash.
+                                emptyCell !== undefined && (
+                                  <>
+                                    <span aria-hidden="true">{emptyCell}</span>
+                                    <VisuallyHidden>{m.noValue}</VisuallyHidden>
+                                  </>
+                                )
+                              )}
                             </Text>
                           </Table.Cell>
                         )
                       })}
                       {rowActions && (
-                        <Table.Cell data-row-click-ignore={actions.length > 0 ? "" : undefined} css={unlabeledCell} data-label="" w={{ md: "10" }} textAlign="end" position={{ base: "absolute", md: "static" }} top="1" right="1">
+                        <Table.Cell data-row-click-ignore={actions.length > 0 ? "" : undefined} css={cardActionsCell} data-label="" w={{ md: "10" }} textAlign="end">
                           {actions.length > 0 && (
                             <Menu.Root positioning={{ placement: "bottom-end" }}>
                               <Menu.Trigger asChild>

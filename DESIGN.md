@@ -97,6 +97,9 @@ rules are the reference here.
 - Paginate (`pagination`) when a list can grow past roughly 50 rows; below that,
   show everything. One pager under the table, never "load more". When the
   server pages, pass `count` and the current page's rows.
+- A cell with no value returns `null`, not a dash (and an empty list becomes
+  `null` too): the card on a phone then leaves the line out, and the table
+  shows `emptyCell` (usually "—").
 - A table with more than about six columns needs `AppShell width="wide"`. If
   it still does not fit, drop `secondary` columns before shrinking text.
 - A row's actions go into its ⋯ menu (`rowActions`), destructive ones in red.
