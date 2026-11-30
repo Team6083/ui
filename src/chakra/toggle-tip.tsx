@@ -59,10 +59,10 @@ export const ToggleTip = React.forwardRef<HTMLDivElement, ToggleTipProps>(
   },
 )
 
-export type InfoTipTone = "info" | "warning" | "error"
+export type InfoTipStatus = "info" | "warning" | "error"
 
-// Icon and color per tone; the colors follow DESIGN.md's status colors (orange needs attention, red is a problem).
-const tones = {
+// Icon and color per status; the colors follow DESIGN.md's status colors (orange needs attention, red is a problem).
+const looks = {
   info: { icon: <LuInfo />, colorPalette: "gray" },
   warning: { icon: <LuTriangleAlert />, colorPalette: "orange" },
   error: { icon: <LuCircleAlert />, colorPalette: "red" },
@@ -70,29 +70,34 @@ const tones = {
 
 export interface InfoTipProps extends Partial<ToggleTipProps> {
   /**
-   * What the tip is about: "info" (the default) is a gray ⓘ, "warning" an
-   * orange triangle for something that needs attention, "error" a red circle
-   * for a problem. The button's label follows the tone, in the app's locale.
+   * What the tip is about, named like Chakra's `Alert status`: "info" (the
+   * default) is a gray ⓘ, "warning" an orange triangle for something that
+   * needs attention, "error" a red circle for a problem. The button's label
+   * follows it, in the app's locale ("Show warning"). An app that sets its own
+   * `aria-label` in `buttonProps` should keep the status in it, e.g.
+   * "3 of 5 received, show warning".
    */
-  tone?: InfoTipTone
+  status?: InfoTipStatus
   buttonProps?: IconButtonProps | undefined
 }
 
-// Our addition to Chakra's snippet: the tone, and a translated label instead of "info".
+// Our addition to Chakra's snippet: the status, and a translated label instead of "info".
 export const InfoTip = React.forwardRef<HTMLDivElement, InfoTipProps>(
   function InfoTip(props, ref) {
-    const { children, tone = "info", buttonProps, ...rest } = props
-    const label = useUiMessages().tip[tone]
+    const { children, status = "info", buttonProps, ...rest } = props
+    // An unknown status from plain JS falls back to info rather than failing to render.
+    const known = Object.hasOwn(looks, status) ? status : "info"
+    const label = useUiMessages().tip[known]
     return (
       <ToggleTip content={children} {...rest} ref={ref}>
         <IconButton
           variant="ghost"
           aria-label={label}
           size="2xs"
-          colorPalette={tones[tone].colorPalette}
+          colorPalette={looks[known].colorPalette}
           {...buttonProps}
         >
-          {tones[tone].icon}
+          {looks[known].icon}
         </IconButton>
       </ToggleTip>
     )
