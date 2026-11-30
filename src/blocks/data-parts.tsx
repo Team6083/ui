@@ -205,11 +205,16 @@ function gridColumns(width: ConditionalValue<string>): ConditionalValue<string> 
  */
 export function FactList({ items, minChildWidth = { base: "9rem", md: "12rem" }, ...rest }: FactListProps) {
   return (
-    <DataList.Root orientation="vertical" display="grid" gridTemplateColumns={gridColumns(minChildWidth)} {...rest}>
+    // alignItems: a fact is as tall as its own content, not its row, so a badge beside a taller fact keeps its size.
+    <DataList.Root orientation="vertical" display="grid" gridTemplateColumns={gridColumns(minChildWidth)} alignItems="start" {...rest}>
       {items.map((item, i) => (
         <DataList.Item key={i} minW="0">
           <DataList.ItemLabel>{item.label}</DataList.ItemLabel>
-          <DataList.ItemValue>{item.value}</DataList.ItemValue>
+          {/* A long token (a URL, a reference) breaks inside its own column instead of running into the next. On the
+              value's elements too: the preflight gives every element break-word, which does not let a flex item shrink. */}
+          <DataList.ItemValue css={{ "&, & *": { overflowWrap: "anywhere" } }}>
+            {item.value}
+          </DataList.ItemValue>
         </DataList.Item>
       ))}
     </DataList.Root>
