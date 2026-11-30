@@ -224,7 +224,10 @@ const columns = [
             { label: "Status", value: <Badge colorPalette="blue">Approved</Badge> },
             { label: "Requested on", value: "2026-03-02 14:20" },
             { label: "Budget line", value: "Drivetrain" },
-            { label: "Order ID", value: "cm9xk2q8b0000l308abcd1234" },
+            {
+              label: "Product page",
+              value: <Link href="https://www.revrobotics.com/rev-21-1650-neo-brushless-motor-v1-1/">www.revrobotics.com/rev-21-1650-neo-brushless-motor-v1-1/</Link>,
+            },
           ]}
         />
       </Example>

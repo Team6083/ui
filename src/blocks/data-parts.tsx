@@ -210,8 +210,9 @@ export function FactList({ items, minChildWidth = { base: "9rem", md: "12rem" },
       {items.map((item, i) => (
         <DataList.Item key={i} minW="0">
           <DataList.ItemLabel>{item.label}</DataList.ItemLabel>
-          {/* A long token (an ID, a URL) breaks inside its own column instead of running into the next. */}
-          <DataList.ItemValue minW="0" overflowWrap="anywhere">
+          {/* A long token (a URL, a reference) breaks inside its own column instead of running into the next. On the
+              value's elements too: the preflight gives every element break-word, which does not let a flex item shrink. */}
+          <DataList.ItemValue css={{ "&, & *": { overflowWrap: "anywhere" } }}>
             {item.value}
           </DataList.ItemValue>
         </DataList.Item>

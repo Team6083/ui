@@ -1,4 +1,4 @@
-import { Popover, Portal } from "@chakra-ui/react"
+import { Badge, HStack, Popover, Portal } from "@chakra-ui/react"
 import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { useState } from "react"
@@ -469,12 +469,22 @@ describe("FactList and Totals", () => {
     expect(screen.getByText("11/23 03:34").tagName).toBe("DD")
   })
 
-  it("keeps each fact its own height and breaks long values inside their column", () => {
-    renderWithUi(<FactList items={[{ label: "ID", value: "cm9xk2q8b0000abcdefghijklmn" }, { label: "Status", value: "Done" }]} />)
-    const value = screen.getByText("cm9xk2q8b0000abcdefghijklmn")
-    expect(getComputedStyle(value.closest("dl")!).alignItems).toBe("start")
-    expect(getComputedStyle(value).overflowWrap).toBe("anywhere")
-    expect(getComputedStyle(value).minWidth).toBe("0px")
+  it("keeps each fact its own height and breaks long values inside their column, in elements too", () => {
+    const url = "https://www.revrobotics.com/rev-21-1650-neo-brushless-motor-v1-1/"
+    renderWithUi(
+      <FactList
+        items={[
+          { label: "Reference", value: "PO-2026-SPRING-REVROBOTICS-0042" },
+          { label: "Product page", value: <HStack><Badge>REV</Badge><a href={url}>{url}</a></HStack> },
+          { label: "Status", value: <Badge>Done</Badge> },
+        ]}
+      />,
+    )
+    const plain = screen.getByText("PO-2026-SPRING-REVROBOTICS-0042")
+    expect(getComputedStyle(plain.closest("dl")!).alignItems).toBe("start")
+    expect(getComputedStyle(plain).overflowWrap).toBe("anywhere")
+    expect(getComputedStyle(screen.getByRole("link")).overflowWrap).toBe("anywhere")
+    expect(getComputedStyle(screen.getByRole("link").parentElement!).overflowWrap).toBe("anywhere")
   })
 
   it("sets the total apart", () => {
