@@ -172,14 +172,20 @@ const cardCell = {
 // A card's name and checkbox have no label: they start at the left, with no empty label taking up the gap.
 const unlabeledCell = { ...cardCell, justifyContent: "flex-start", _before: { content: "none" } } as const
 
-// On a card the checkbox sits at the top left, beside the first line, instead of on a line of its own.
-const cardCheckboxCell = {
-  ...unlabeledCell,
+// On a card the checkbox and the ⋯ button sit beside the first line instead of on lines of their own.
+// Each takes a box one line high where the first line starts (the card's py 2 plus the cell's py 1),
+// and centers in it, so it lines up with that line's text whatever the table's size.
+const cardCorner = {
   position: { base: "absolute", md: "static" },
-  insetStart: "3",
-  top: "2.5",
+  top: "3",
+  h: { base: "1lh", md: "auto" },
   py: { base: "0", md: "2" },
+  alignItems: "center",
 } as const
+
+const cardCheckboxCell = { ...unlabeledCell, ...cardCorner, insetStart: "3" } as const
+
+const cardActionsCell = { ...unlabeledCell, ...cardCorner, justifyContent: "flex-end", insetEnd: "1" } as const
 
 // What a click inside a row lands on that does its own thing, so the row does not take the click as well.
 // Parts with no role of their own (a slider's track, an editable's preview) need `data-row-click-ignore`.
@@ -599,7 +605,7 @@ export function DataTable<T>({
                         )
                       })}
                       {rowActions && (
-                        <Table.Cell data-row-click-ignore={actions.length > 0 ? "" : undefined} css={unlabeledCell} data-label="" w={{ md: "10" }} textAlign="end" position={{ base: "absolute", md: "static" }} top="1" right="1">
+                        <Table.Cell data-row-click-ignore={actions.length > 0 ? "" : undefined} css={cardActionsCell} data-label="" w={{ md: "10" }} textAlign="end">
                           {actions.length > 0 && (
                             <Menu.Root positioning={{ placement: "bottom-end" }}>
                               <Menu.Trigger asChild>
