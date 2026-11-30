@@ -345,7 +345,9 @@ export function DataTable<T>({
   const hideSecondary = (c: DataColumn<T>) => (c.priority === "secondary" ? { hideBelow: "lg" as const } : {})
 
   const checkbox = (checked: boolean | "indeterminate", label: string, onChange: (on: boolean) => void) => (
-    <Checkbox.Root size="sm" checked={checked} onCheckedChange={(e) => onChange(e.checked === true)} aria-label={label}>
+    // One line high, with the box centered in it: the root's own `verticalAlign: top` would otherwise
+    // leave its 16px box at the top of the 20px line, above the text beside it.
+    <Checkbox.Root size="sm" h="1lh" checked={checked} onCheckedChange={(e) => onChange(e.checked === true)} aria-label={label}>
       <Checkbox.HiddenInput />
       <Checkbox.Control />
     </Checkbox.Root>
@@ -522,11 +524,11 @@ export function DataTable<T>({
                 {groupBy && (
                   <Table.Row display={{ base: "flex", md: "table-row" }} alignItems="center" gap="2" mb={{ base: "2", md: "0" }}>
                     {selection && (
-                      <Table.Cell borderBottomWidth={{ base: "0", md: "1px" }} px={{ base: "0", md: cellPx }} pt={{ md: "4" }}>
+                      <Table.Cell borderBottomWidth={{ base: "0", md: "1px" }} px={{ base: "0", md: cellPx }} py={{ md: "3" }}>
                         {groupIds.length > 0 && checkbox(allState(groupIds), m.selectAll, (on) => toggle(groupIds, on))}
                       </Table.Cell>
                     )}
-                    <Table.Cell colSpan={groupSpan} fontWeight="semibold" borderBottomWidth={{ base: "0", md: "1px" }} px={{ base: "0", md: cellPx }} pt={{ md: "4" }}>
+                    <Table.Cell colSpan={groupSpan} fontWeight="semibold" borderBottomWidth={{ base: "0", md: "1px" }} px={{ base: "0", md: cellPx }} py={{ md: "3" }}>
                       {groupLabel ? groupLabel(key, fullGroups.get(key) ?? groupRowsList) : key}
                     </Table.Cell>
                   </Table.Row>
