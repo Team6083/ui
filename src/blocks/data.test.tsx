@@ -72,6 +72,66 @@ describe("DataTable", () => {
     expect(rows).toEqual(rows.map(() => header))
   })
 
+  describe("cells with no value", () => {
+    interface Part {
+      id: string
+      name: string | null
+      subgroup?: string
+      note: string
+    }
+    const parts: Part[] = [
+      { id: "a", name: "Servo", subgroup: "Arm", note: "" },
+      { id: "b", name: null, note: "Spare" },
+    ]
+    const partColumns: DataColumn<Part>[] = [
+      { key: "subgroup", header: "Subgroup", cell: (r) => r.subgroup },
+      { key: "name", header: "Name", priority: "primary", cell: (r) => r.name },
+      { key: "note", header: "Note", cell: (r) => r.note },
+    ]
+    const cellsOf = (row: HTMLElement) => within(row).getAllByRole("cell")
+    // jsdom applies every @media block whatever its condition, so computed styles show the desktop table.
+    // The card is the phone (base) styles: the element's own rules outside any @media or @layer.
+    const phone = (el: Element, prop: string) => {
+      let value = ""
+      for (const sheet of document.styleSheets)
+        for (const rule of sheet.cssRules)
+          if (rule instanceof CSSStyleRule && el.matches(rule.selectorText) && rule.style.getPropertyValue(prop)) value = rule.style.getPropertyValue(prop)
+      return value
+    }
+
+    it("leaves the line out of the card, label included, but keeps the primary line", () => {
+      renderWithUi(<DataTable rows={parts} columns={partColumns} getRowId={(r) => r.id} />)
+      const [first, second] = screen.getAllByRole("row").slice(1)
+      expect(cellsOf(first!).map((c) => phone(c, "display"))).toEqual(["flex", "flex", "none"])
+      expect(cellsOf(second!).map((c) => phone(c, "display"))).toEqual(["none", "flex", "flex"])
+    })
+
+    it("shows emptyCell in the table's empty cells, and nothing by default", () => {
+      const { unmount } = renderWithUi(<DataTable rows={parts} columns={partColumns} getRowId={(r) => r.id} />)
+      expect(cellsOf(screen.getAllByRole("row")[2]!).map((c) => c.textContent)).toEqual(["", "", "Spare"])
+      unmount()
+      renderWithUi(<DataTable rows={parts} columns={partColumns} getRowId={(r) => r.id} emptyCell="—" />)
+      expect(cellsOf(screen.getAllByRole("row")[2]!).map((c) => c.textContent)).toEqual(["—", "—", "Spare"])
+    })
+
+    it("keeps room for the checkbox and the ⋯ button on the card's first line that shows", () => {
+      renderWithUi(
+        <DataTable
+          rows={parts}
+          columns={partColumns}
+          getRowId={(r) => r.id}
+          selection={{ selected: [], onChange: () => {} }}
+          rowActions={() => [{ value: "edit", label: "Edit", onSelect: () => {} }]}
+        />,
+      )
+      const padded = (row: HTMLElement) => cellsOf(row).slice(1, 4).map((c) => phone(c, "padding-inline-end") === "var(--chakra-spacing-8)")
+      const [first, second] = screen.getAllByRole("row").slice(1)
+      // Cells: checkbox, subgroup, name, note, ⋯.
+      expect(padded(first!)).toEqual([true, false, false])
+      expect(padded(second!)).toEqual([false, true, false])
+    })
+  })
+
   it("shows the empty state instead of an empty table", () => {
     renderWithUi(<DataTable rows={[]} columns={columns} getRowId={(r) => r.id} empty={<p>No items</p>} />)
     expect(screen.getByText("No items")).toBeInTheDocument()

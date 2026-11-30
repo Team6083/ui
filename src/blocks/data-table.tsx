@@ -31,6 +31,11 @@ export interface DataColumn<T> {
   header: ReactNode
   /** The header as text, for the label in front of the value on a phone; defaults to `header` when it is a string. */
   label?: string
+  /**
+   * Return `null`, `undefined`, `false` or `""` when the row has no value: the
+   * card on a phone then leaves out the whole line, label included, and the
+   * table shows the table's `emptyCell`. The `primary` column's line stays.
+   */
   cell: (row: T) => ReactNode
   /**
    * Makes the header a sort button (needs the table's `sort`): the value rows
@@ -99,6 +104,8 @@ export interface DataTableProps<T> extends Omit<TableRootProps, "children" | "ro
   groupLabel?: (key: string, rows: T[]) => ReactNode
   /** Shown instead of the table when there are no rows, e.g. an EmptyState. */
   empty?: ReactNode
+  /** Shown in a cell whose column has no value for the row (see `DataColumn.cell`), e.g. "—"; empty by default. */
+  emptyCell?: ReactNode
   /** Names the table for screen readers. */
   "aria-label"?: string
 }
@@ -220,6 +227,8 @@ function isRowOwnClick(e: MouseEvent<HTMLTableRowElement>, overlayOpenAtPress: b
   return !window.getSelection()?.toString().trim()
 }
 
+const hasValue = (v: ReactNode) => v !== null && v !== undefined && v !== false && v !== ""
+
 function sortArrow(dir: "asc" | "desc" | null) {
   return dir === "asc" ? <LuArrowUp /> : dir === "desc" ? <LuArrowDown /> : <LuArrowUpDown opacity="0.4" />
 }
@@ -247,6 +256,7 @@ export function DataTable<T>({
   groupBy,
   groupLabel,
   empty,
+  emptyCell,
   ...rest
 }: DataTableProps<T>) {
   const m = useUiMessages().data
@@ -515,6 +525,10 @@ export function DataTable<T>({
                   const id = getRowId(row)
                   const actions = rowActions?.(row) ?? []
                   const canPick = selection && (selection.canSelect?.(row) ?? true)
+                  const values = columns.map((c) => c.cell(row))
+                  // A card shows a column's line unless the column is secondary (hidden below lg) or has no value here; the primary line always stays.
+                  const onCard = columns.map((c, i) => c.priority === "primary" || (c.priority !== "secondary" && hasValue(values[i])))
+                  const firstOnCard = onCard.indexOf(true)
                   return (
                     <Table.Row
                       key={id}
@@ -541,14 +555,18 @@ export function DataTable<T>({
                       {columns.map((c, i) => {
                         const label = c.label ?? (typeof c.header === "string" ? c.header : "")
                         const primary = c.priority === "primary"
+                        const value = values[i]
+                        const first = i === firstOnCard
                         return (
                           <Table.Cell
                             key={c.key}
                             css={primary ? unlabeledCell : cardCell}
                             data-label={primary ? "" : label}
+                            // A line with nothing to say leaves the card; the table keeps the cell so the columns line up.
+                            display={onCard[i] || c.priority === "secondary" ? undefined : { base: "none", md: "table-cell" }}
                             // The card's first line leaves room for the checkbox at its top left and the ⋯ button at its top right.
-                            ps={i === 0 && canPick ? { base: "7", md: cellPx } : undefined}
-                            pe={i === 0 && rowActions ? { base: "8", md: cellPx } : undefined}
+                            ps={first && canPick ? { base: "7", md: cellPx } : undefined}
+                            pe={first && rowActions ? { base: "8", md: cellPx } : undefined}
                             textAlign={c.numeric ? "end" : "start"}
                             fontVariantNumeric={c.numeric ? "tabular-nums" : undefined}
                             whiteSpace={c.numeric ? "nowrap" : undefined}
@@ -556,7 +574,7 @@ export function DataTable<T>({
                             {...hideSecondary(c)}
                           >
                             <Text as="span" textAlign={c.numeric ? "end" : primary ? "start" : { base: "end", md: "start" }} minW="0" overflowWrap={{ base: "anywhere", md: "normal" }}>
-                              {c.cell(row)}
+                              {hasValue(value) ? value : emptyCell}
                             </Text>
                           </Table.Cell>
                         )
