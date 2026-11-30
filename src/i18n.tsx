@@ -13,6 +13,8 @@ export interface UiMessages {
   outdated: { title: string; description: string; frontendDescription: string; reload: string }
   apiError: Record<string, string> & { fallback: string }
   colorMode: { label: string; system: string; light: string; dark: string }
+  /** InfoTip's button label, by tone. */
+  tip: { info: string; warning: string; error: string }
   shell: { menu: string; openMenu: string; signIn: string; signOut: string; language: string }
   build: { details: string; thisPage: string; version: string; commit: string; builtAt: string; copy: string; copied: string }
   data: {
@@ -77,6 +79,7 @@ export const uiMessages: Record<UiLocale, UiMessages> = {
       fallback: "Something went wrong. Try again.",
     },
     colorMode: { label: "Color mode", system: "System", light: "Light", dark: "Dark" },
+    tip: { info: "More info", warning: "Warning", error: "Error" },
     shell: { menu: "Menu", openMenu: "Open menu", signIn: "Sign in", signOut: "Sign out", language: "Language" },
     build: { details: "Build details", thisPage: "This page", version: "Version", commit: "Commit", builtAt: "Built", copy: "Copy", copied: "Copied" },
     data: {
@@ -135,6 +138,7 @@ export const uiMessages: Record<UiLocale, UiMessages> = {
       fallback: "發生錯誤，請再試一次。",
     },
     colorMode: { label: "外觀", system: "跟隨系統", light: "淺色", dark: "深色" },
+    tip: { info: "說明", warning: "警告", error: "錯誤" },
     shell: { menu: "選單", openMenu: "開啟選單", signIn: "登入", signOut: "登出", language: "語言" },
     build: { details: "建置資訊", thisPage: "此頁面", version: "版本", commit: "Commit", builtAt: "建置時間", copy: "複製", copied: "已複製" },
     data: {

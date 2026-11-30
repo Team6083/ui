@@ -2,7 +2,9 @@
 
 import { Popover as ChakraPopover, IconButton, type IconButtonProps, Portal } from "@chakra-ui/react"
 import * as React from "react"
-import { LuInfo } from "react-icons/lu"
+import { LuCircleAlert, LuInfo, LuTriangleAlert } from "react-icons/lu"
+
+import { useUiMessages } from "../i18n.js"
 
 // Chakra UI's toggle-tip snippet: a tip that opens on click, so it also works by keyboard and on touch screens
 
@@ -57,23 +59,40 @@ export const ToggleTip = React.forwardRef<HTMLDivElement, ToggleTipProps>(
   },
 )
 
+export type InfoTipTone = "info" | "warning" | "error"
+
+// Icon and color per tone; the colors follow DESIGN.md's status colors (orange needs attention, red is a problem).
+const tones = {
+  info: { icon: <LuInfo />, colorPalette: "gray" },
+  warning: { icon: <LuTriangleAlert />, colorPalette: "orange" },
+  error: { icon: <LuCircleAlert />, colorPalette: "red" },
+} as const
+
 export interface InfoTipProps extends Partial<ToggleTipProps> {
+  /**
+   * What the tip is about: "info" (the default) is a gray ⓘ, "warning" an
+   * orange triangle for something that needs attention, "error" a red circle
+   * for a problem. The button's label follows the tone, in the app's locale.
+   */
+  tone?: InfoTipTone
   buttonProps?: IconButtonProps | undefined
 }
 
+// Our addition to Chakra's snippet: the tone, and a translated label instead of "info".
 export const InfoTip = React.forwardRef<HTMLDivElement, InfoTipProps>(
   function InfoTip(props, ref) {
-    const { children, buttonProps, ...rest } = props
+    const { children, tone = "info", buttonProps, ...rest } = props
+    const label = useUiMessages().tip[tone]
     return (
       <ToggleTip content={children} {...rest} ref={ref}>
         <IconButton
           variant="ghost"
-          aria-label="info"
+          aria-label={label}
           size="2xs"
-          colorPalette="gray"
+          colorPalette={tones[tone].colorPalette}
           {...buttonProps}
         >
-          <LuInfo />
+          {tones[tone].icon}
         </IconButton>
       </ToggleTip>
     )
