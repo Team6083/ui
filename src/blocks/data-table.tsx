@@ -522,10 +522,11 @@ export function DataTable<T>({
                       data-selected={selected.has(id) ? "" : undefined}
                       _selected={{ bg: "brand.subtle/40" }}
                       // Not Table.Root's `interactive` variant: that would light up the group headings too.
-                      // A picked row keeps its tint under the pointer, a shade darker.
+                      // bg.subtle, a step under the ⋯ button's ghost hover (bg.muted), so the button still shows
+                      // when both are under the pointer. A picked row keeps its tint under the pointer, a shade darker.
                       {...(onRowClick && {
                         cursor: "pointer",
-                        _hover: { bg: "bg.muted", _selected: { bg: "brand.subtle/60" } },
+                        _hover: { bg: "bg.subtle", _selected: { bg: "brand.subtle/60" } },
                         onClick: (e: MouseEvent<HTMLTableRowElement>) => {
                           if (isRowOwnClick(e, overlayOpenAtPress.current)) onRowClick(row, e)
                         },
