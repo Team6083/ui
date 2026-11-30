@@ -1,4 +1,5 @@
-import { screen, within } from "@testing-library/react"
+import { Popover, Portal } from "@chakra-ui/react"
+import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { useState } from "react"
 
@@ -114,6 +115,150 @@ describe("DataTable", () => {
     await user.click(screen.getByRole("button", { name: "更多動作" }))
     await user.click(await screen.findByRole("menuitem", { name: "Mark unpurchasable" }))
     expect(markUnpurchasable).toHaveBeenCalledOnce()
+  })
+})
+
+describe("DataTable row clicks", () => {
+  const linkColumns = (onCopy: () => void): DataColumn<Item>[] => [
+    {
+      key: "name",
+      header: "Name",
+      priority: "primary",
+      cell: (r) => (
+        <a href={`#${r.id}`}>
+          <svg data-testid={`icon-${r.id}`} />
+          {r.name}
+        </a>
+      ),
+    },
+    { key: "vendor", header: "Vendor", cell: (r) => r.vendor },
+    {
+      key: "tools",
+      header: "Tools",
+      cell: (r) => (
+        <>
+          <button type="button" onClick={onCopy}>
+            Copy
+          </button>
+          <label>
+            Note <span>{r.id}</span>
+          </label>
+          <span role="slider" aria-valuenow={1} aria-label="Level" />
+          <span data-row-click-ignore="">Widget</span>
+          {r.id === "a" && (
+            <Popover.Root>
+              <Popover.Trigger asChild>
+                <button type="button">Details</button>
+              </Popover.Trigger>
+              <Portal>
+                <Popover.Positioner>
+                  <Popover.Content>Popover body</Popover.Content>
+                </Popover.Positioner>
+              </Portal>
+            </Popover.Root>
+          )}
+        </>
+      ),
+    },
+  ]
+
+  function renderClickable(onRowClick: (row: Item) => void, onCopy = vi.fn(), selected: string[] = []) {
+    renderWithUi(
+      <DataTable
+        rows={items.slice(0, 2)}
+        columns={linkColumns(onCopy)}
+        getRowId={(r) => r.id}
+        selection={{ selected, onChange: () => {} }}
+        rowActions={() => [{ value: "edit", label: "Edit", onSelect: () => {} }]}
+        onRowClick={onRowClick}
+      />,
+    )
+    return screen.getAllByRole("row").slice(1)
+  }
+
+  afterEach(() => window.getSelection()?.removeAllRanges())
+
+  it("clicks the row from anywhere that is not a control of its own", async () => {
+    const onRowClick = vi.fn()
+    const user = userEvent.setup()
+    renderClickable(onRowClick)
+    await user.click(screen.getByText("Mouser"))
+    expect(onRowClick).toHaveBeenCalledOnce()
+    expect(onRowClick.mock.lastCall![0]).toBe(items[1])
+  })
+
+  it("leaves links, buttons, labels, widgets, the checkbox, the ⋯ menu and ignored parts to themselves", async () => {
+    const onRowClick = vi.fn()
+    const onCopy = vi.fn()
+    const user = userEvent.setup()
+    const [row] = renderClickable(onRowClick, onCopy)
+    const inRow = within(row!)
+    await user.click(inRow.getByRole("link", { name: "Resistor kit" }))
+    await user.click(screen.getByTestId("icon-a"))
+    await user.click(inRow.getByRole("button", { name: "Copy" }))
+    await user.click(inRow.getByText("Note"))
+    await user.click(inRow.getByRole("slider", { name: "Level" }))
+    await user.click(inRow.getByRole("checkbox", { name: "Select row" }))
+    await user.click(inRow.getByText("Widget"))
+    await user.click(inRow.getByRole("button", { name: "More actions" }))
+    await user.click(await screen.findByRole("menuitem", { name: "Edit" }))
+    expect(onCopy).toHaveBeenCalledOnce()
+    expect(onRowClick).not.toHaveBeenCalled()
+  })
+
+  it("does not open a row with the click that closes an open menu or popover", async () => {
+    const onRowClick = vi.fn()
+    const user = userEvent.setup()
+    const [first] = renderClickable(onRowClick)
+    await user.click(within(first!).getByRole("button", { name: "More actions" }))
+    await screen.findByRole("menuitem", { name: "Edit" })
+    await user.click(screen.getByText("Mouser"))
+    expect(onRowClick).not.toHaveBeenCalled()
+
+    await user.click(within(first!).getByRole("button", { name: "Details" }))
+    await user.click(await screen.findByText("Popover body"))
+    expect(onRowClick).not.toHaveBeenCalled()
+
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(document.querySelector("[data-part=content][data-state=open]")).toBeNull())
+    await user.click(screen.getByText("Mouser"))
+    expect(onRowClick).toHaveBeenCalledOnce()
+  })
+
+  it("does not open a row when the click ends a drag selecting text, even one that started in another row", async () => {
+    const onRowClick = vi.fn()
+    const [first, second] = renderClickable(onRowClick)
+    const range = document.createRange()
+    range.setStart(within(first!).getByText("Digikey").firstChild!, 2)
+    range.setEnd(within(second!).getByText("Mouser").firstChild!, 3)
+    window.getSelection()!.addRange(range)
+    fireEvent.click(within(second!).getByText("Mouser"))
+    expect(onRowClick).not.toHaveBeenCalled()
+  })
+
+  it("still opens the row when the table sits inside something clickable", async () => {
+    const onRowClick = vi.fn()
+    const user = userEvent.setup()
+    renderWithUi(
+      <div role="button" tabIndex={0}>
+        <DataTable rows={items} columns={columns} getRowId={(r) => r.id} onRowClick={onRowClick} />
+      </div>,
+    )
+    await user.click(screen.getByText("Servo"))
+    expect(onRowClick).toHaveBeenCalledWith(items[1], expect.anything())
+  })
+
+  it("keeps rows out of the tab order; the row's link is the way in from a keyboard", () => {
+    const rows = renderClickable(vi.fn())
+    for (const row of rows) expect(row).not.toHaveAttribute("tabindex")
+  })
+
+  it("keeps a picked row tinted under the pointer", () => {
+    const [row] = renderClickable(vi.fn(), vi.fn(), ["a"])
+    const cls = [...row!.classList]
+    const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).flatMap((r) => ("cssRules" in r ? [...(r as CSSGroupingRule).cssRules] : [r]))
+    const selectedHover = rules.find((r) => cls.some((c) => r.cssText.includes(`.${c}:`)) && r.cssText.includes(":hover") && r.cssText.includes("[data-selected]"))
+    expect(selectedHover?.cssText).toContain("brand-subtle")
   })
 })
 

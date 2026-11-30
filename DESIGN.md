@@ -101,6 +101,11 @@ rules are the reference here.
   it still does not fit, drop `secondary` columns before shrinking text.
 - A row's actions go into its ⋯ menu (`rowActions`), destructive ones in red.
   No buttons inside rows, and never a red button on every row.
+- When a row stands for a record with a page of its own, the whole row opens
+  it (`onRowClick`). Keep the name a link to that page too: rows take no
+  focus, so the link is how keyboards and screen readers get there, and it
+  opens in a new tab. The row leaves clicks on links, buttons and checkboxes
+  to them; mark other widgets in a cell with `data-row-click-ignore`.
 - Filters sit behind one 篩選 button with the count of what is set
   (`FilterBar`), next to a search box. Never a row of always-open selects.
 - Acting on several records: checkboxes in the table and a `SelectionBar`
