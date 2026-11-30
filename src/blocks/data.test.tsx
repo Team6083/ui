@@ -469,6 +469,14 @@ describe("FactList and Totals", () => {
     expect(screen.getByText("11/23 03:34").tagName).toBe("DD")
   })
 
+  it("keeps each fact its own height and breaks long values inside their column", () => {
+    renderWithUi(<FactList items={[{ label: "ID", value: "cm9xk2q8b0000abcdefghijklmn" }, { label: "Status", value: "Done" }]} />)
+    const value = screen.getByText("cm9xk2q8b0000abcdefghijklmn")
+    expect(getComputedStyle(value.closest("dl")!).alignItems).toBe("start")
+    expect(getComputedStyle(value).overflowWrap).toBe("anywhere")
+    expect(getComputedStyle(value).minWidth).toBe("0px")
+  })
+
   it("sets the total apart", () => {
     renderWithUi(
       <Totals

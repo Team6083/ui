@@ -224,6 +224,7 @@ const columns = [
             { label: "Status", value: <Badge colorPalette="blue">Approved</Badge> },
             { label: "Requested on", value: "2026-03-02 14:20" },
             { label: "Budget line", value: "Drivetrain" },
+            { label: "Order ID", value: "cm9xk2q8b0000l308abcd1234" },
           ]}
         />
       </Example>
