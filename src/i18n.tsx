@@ -39,6 +39,8 @@ export interface UiMessages {
     /** {page} is the page number the button goes to. */
     goToPage: string
     rowsPerPage: string
+    /** Read out in place of a table cell's `emptyCell`, e.g. "—". */
+    noValue: string
   }
 }
 
@@ -99,6 +101,7 @@ export const uiMessages: Record<UiLocale, UiMessages> = {
       nextPage: "Next page",
       goToPage: "Page {page}",
       rowsPerPage: "Rows per page",
+      noValue: "No value",
     },
   },
   "zh-TW": {
@@ -157,6 +160,7 @@ export const uiMessages: Record<UiLocale, UiMessages> = {
       nextPage: "下一頁",
       goToPage: "第 {page} 頁",
       rowsPerPage: "每頁列數",
+      noValue: "無資料",
     },
   },
 }

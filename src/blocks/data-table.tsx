@@ -1,6 +1,6 @@
 "use client"
 
-import { Box, ButtonGroup, Button, Checkbox, Flex, HStack, IconButton, Menu, NativeSelect, Pagination, Portal, Table, Text, useChakraContext, type TableRootProps } from "@chakra-ui/react"
+import { Box, ButtonGroup, Button, Checkbox, Flex, HStack, IconButton, Menu, NativeSelect, Pagination, Portal, Table, Text, useChakraContext, VisuallyHidden, type TableRootProps } from "@chakra-ui/react"
 import { Fragment, useEffect, useRef, type MouseEvent, type ReactNode } from "react"
 import { LuArrowDown, LuArrowUp, LuArrowUpDown, LuChevronLeft, LuChevronRight, LuEllipsis } from "react-icons/lu"
 
@@ -34,7 +34,11 @@ export interface DataColumn<T> {
   /**
    * Return `null`, `undefined`, `false` or `""` when the row has no value: the
    * card on a phone then leaves out the whole line, label included, and the
-   * table shows the table's `emptyCell`. The `primary` column's line stays.
+   * table shows the table's `emptyCell`. The `primary` column's line stays
+   * (showing `emptyCell` when it has no value), and so does one line on a card
+   * that would otherwise have none. Anything else counts as a value, `0`
+   * included; the table cannot see what a component renders, so return `null`
+   * rather than an empty list or a component that renders nothing.
    */
   cell: (row: T) => ReactNode
   /**
@@ -528,6 +532,11 @@ export function DataTable<T>({
                   const values = columns.map((c) => c.cell(row))
                   // A card shows a column's line unless the column is secondary (hidden below lg) or has no value here; the primary line always stays.
                   const onCard = columns.map((c, i) => c.priority === "primary" || (c.priority !== "secondary" && hasValue(values[i])))
+                  // A card with no line would be only its padding, too short for its checkbox and ⋯ button: keep the first line it can show.
+                  if (!onCard.includes(true)) {
+                    const fallback = columns.findIndex((c) => c.priority !== "secondary")
+                    if (fallback >= 0) onCard[fallback] = true
+                  }
                   const firstOnCard = onCard.indexOf(true)
                   return (
                     <Table.Row
@@ -574,7 +583,17 @@ export function DataTable<T>({
                             {...hideSecondary(c)}
                           >
                             <Text as="span" textAlign={c.numeric ? "end" : primary ? "start" : { base: "end", md: "start" }} minW="0" overflowWrap={{ base: "anywhere", md: "normal" }}>
-                              {hasValue(value) ? value : emptyCell}
+                              {hasValue(value) ? (
+                                value
+                              ) : (
+                                // A screen reader says "no value" rather than reading out the dash.
+                                emptyCell !== undefined && (
+                                  <>
+                                    <span aria-hidden="true">{emptyCell}</span>
+                                    <VisuallyHidden>{m.noValue}</VisuallyHidden>
+                                  </>
+                                )
+                              )}
                             </Text>
                           </Table.Cell>
                         )
