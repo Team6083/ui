@@ -522,8 +522,8 @@ export function DataTable<T>({
                       data-selected={selected.has(id) ? "" : undefined}
                       _selected={{ bg: "brand.subtle/40" }}
                       // Not Table.Root's `interactive` variant: that would light up the group headings too.
-                      // bg.subtle, a step under the ⋯ button's ghost hover (bg.muted), so the button still shows
-                      // when both are under the pointer. A picked row keeps its tint under the pointer, a shade darker.
+                      // A light hover, so the ⋯ button's darker one still shows on top of it.
+                      // A picked row keeps its tint under the pointer, a shade darker.
                       {...(onRowClick && {
                         cursor: "pointer",
                         _hover: { bg: "bg.subtle", _selected: { bg: "brand.subtle/60" } },
@@ -566,7 +566,13 @@ export function DataTable<T>({
                           {actions.length > 0 && (
                             <Menu.Root positioning={{ placement: "bottom-end" }}>
                               <Menu.Trigger asChild>
-                                <IconButton size="xs" variant="ghost" aria-label={m.rowActions}>
+                                <IconButton
+                                  size="xs"
+                                  variant="ghost"
+                                  aria-label={m.rowActions}
+                                  // On a clickable row, which already lights up under the pointer, the button's own hover goes two steps darker.
+                                  {...(onRowClick && { _hover: { bg: "bg.emphasized" }, _expanded: { bg: "bg.emphasized" } })}
+                                >
                                   <LuEllipsis />
                                 </IconButton>
                               </Menu.Trigger>
