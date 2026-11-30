@@ -7,7 +7,7 @@ export { resolveUiLocale, uiMessages, useUiLocale, useUiMessages, type UiLocale,
 export * from "./chakra/color-mode.js"
 export { Toaster, toaster } from "./chakra/toaster.js"
 export { Tooltip, type TooltipProps } from "./chakra/tooltip.js"
-export { InfoTip, ToggleTip, type InfoTipProps, type ToggleTipProps } from "./chakra/toggle-tip.js"
+export { InfoTip, ToggleTip, type InfoTipProps, type InfoTipStatus, type ToggleTipProps } from "./chakra/toggle-tip.js"
 
 // Standard blocks
 export { StatusPage, type StatusPageProps } from "./blocks/status-page.js"

@@ -63,15 +63,25 @@ toaster.create({ type: "error", title: message(error) })
 
       <Example
         title="ToggleTip and InfoTip"
-        description="Extra explanation that opens on click, so it works on a phone too. InfoTip is the ⓘ button."
+        description="Extra explanation that opens on click, so it works on a phone too. InfoTip is the ⓘ button; its status turns it into an orange warning or a red error, with a matching icon and label."
         code={`
 <InfoTip content="Only approved items can be ordered." />
+<InfoTip status="warning" content="2 arrived damaged; a replacement is on the way." />
+<InfoTip status="error" content="The card was declined." />
 `}
       >
         <Stack gap="3">
           <HStack gap="1">
             <Text>Budget line</Text>
             <InfoTip content="Where the money comes from; set by the batch owner." />
+          </HStack>
+          <HStack gap="1">
+            <Text fontVariantNumeric="tabular-nums">3 / 5 received</Text>
+            <InfoTip status="warning" content="2 arrived damaged; a replacement is on the way." />
+          </HStack>
+          <HStack gap="1">
+            <Text>Payment</Text>
+            <InfoTip status="error" content="The card was declined." />
           </HStack>
           <ToggleTip content="ToggleTip wraps any trigger.">
             <Button size="sm" variant="outline" alignSelf="flex-start">
