@@ -6,10 +6,12 @@ import {
   DataList,
   Flex,
   HStack,
+  Icon,
   Input,
   InputGroup,
   Popover,
   Portal,
+  Span,
   Stack,
   Text,
   type ConditionalValue,
@@ -19,6 +21,7 @@ import {
 import { useRef, type ReactNode } from "react"
 import { LuListFilter, LuSearch, LuX } from "react-icons/lu"
 
+import { Tooltip } from "../chakra/tooltip.js"
 import { useUiMessages } from "../i18n.js"
 
 export interface FilterBarProps extends Omit<FlexProps, "children"> {
@@ -137,14 +140,19 @@ export interface SelectionBarProps extends Omit<FlexProps, "children"> {
  * Appears once rows are picked, pinned to the bottom of the screen, with what
  * can be done to them. Actions on a pick live here instead of as disabled
  * "(0)" buttons above the table.
+ *
+ * On a phone (below `sm`) Clear selection is an ✕ with a tooltip, so the
+ * count, the ✕ and one main action fit on one line. The count is never
+ * shortened; actions that do not fit move to a row of their own.
  */
 export function SelectionBar({ count, onClear, children, ...rest }: SelectionBarProps) {
   const m = useUiMessages().data
   if (count === 0) return null
+  const selected = m.selected.replace("{count}", String(count))
   return (
     <Flex
       role="region"
-      aria-label={m.selected.replace("{count}", String(count))}
+      aria-label={selected}
       position="sticky"
       bottom="4"
       zIndex="sticky"
@@ -160,12 +168,19 @@ export function SelectionBar({ count, onClear, children, ...rest }: SelectionBar
       py="2.5"
       {...rest}
     >
-      <Text fontWeight="medium" fontVariantNumeric="tabular-nums">
-        {m.selected.replace("{count}", String(count))}
+      {/* Never shortened: a cut count could show a wrong number. The actions wrap instead. */}
+      <Text fontWeight="medium" fontVariantNumeric="tabular-nums" whiteSpace="nowrap" flexShrink="0">
+        {selected}
       </Text>
-      <Button size="xs" variant="ghost" onClick={onClear}>
-        {m.clearSelection}
-      </Button>
+      {/* One button, so one name for screen readers: text from sm, an ✕ (with a tooltip) below. */}
+      <Tooltip content={m.clearSelection} contentProps={{ hideFrom: "sm" }}>
+        <Button size="xs" variant="ghost" flexShrink="0" px={{ smDown: "0" }} aria-label={m.clearSelection} onClick={onClear}>
+          <Icon hideFrom="sm" aria-hidden>
+            <LuX />
+          </Icon>
+          <Span hideBelow="sm">{m.clearSelection}</Span>
+        </Button>
+      </Tooltip>
       <HStack gap="2" ms="auto" wrap="wrap">
         {children}
       </HStack>
