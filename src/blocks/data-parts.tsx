@@ -141,9 +141,9 @@ export interface SelectionBarProps extends Omit<FlexProps, "children"> {
  * can be done to them. Actions on a pick live here instead of as disabled
  * "(0)" buttons above the table.
  *
- * On a phone (below `sm`) Clear selection is an ✕ with a tooltip, and the
- * count shortens before the actions move to a row of their own, so the count,
- * the ✕ and one main action fit on one line.
+ * On a phone (below `sm`) Clear selection is an ✕ with a tooltip, so the
+ * count, the ✕ and one main action fit on one line. The count is never
+ * shortened; actions that do not fit move to a row of their own.
  */
 export function SelectionBar({ count, onClear, children, ...rest }: SelectionBarProps) {
   const m = useUiMessages().data
@@ -168,21 +168,19 @@ export function SelectionBar({ count, onClear, children, ...rest }: SelectionBar
       py="2.5"
       {...rest}
     >
-      {/* On a phone the count and ✕ ask for only 7.5rem before the actions wrap; the count truncates to make room. */}
-      <HStack gap="3" flex={{ base: "1 1 7.5rem", sm: "1 1 auto" }} minW="0">
-        <Text fontWeight="medium" fontVariantNumeric="tabular-nums" truncate>
-          {selected}
-        </Text>
-        {/* One button, so one name for screen readers: text from sm, an ✕ (with a tooltip) below. */}
-        <Tooltip content={m.clearSelection} contentProps={{ hideFrom: "sm" }}>
-          <Button size="xs" variant="ghost" flexShrink="0" px={{ smDown: "0" }} aria-label={m.clearSelection} onClick={onClear}>
-            <Icon hideFrom="sm" aria-hidden>
-              <LuX />
-            </Icon>
-            <Span hideBelow="sm">{m.clearSelection}</Span>
-          </Button>
-        </Tooltip>
-      </HStack>
+      {/* Never shortened: a cut count could show a wrong number. The actions wrap instead. */}
+      <Text fontWeight="medium" fontVariantNumeric="tabular-nums" whiteSpace="nowrap" flexShrink="0">
+        {selected}
+      </Text>
+      {/* One button, so one name for screen readers: text from sm, an ✕ (with a tooltip) below. */}
+      <Tooltip content={m.clearSelection} contentProps={{ hideFrom: "sm" }}>
+        <Button size="xs" variant="ghost" flexShrink="0" px={{ smDown: "0" }} aria-label={m.clearSelection} onClick={onClear}>
+          <Icon hideFrom="sm" aria-hidden>
+            <LuX />
+          </Icon>
+          <Span hideBelow="sm">{m.clearSelection}</Span>
+        </Button>
+      </Tooltip>
       <HStack gap="2" ms="auto" wrap="wrap">
         {children}
       </HStack>

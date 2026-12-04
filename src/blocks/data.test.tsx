@@ -562,15 +562,18 @@ describe("SelectionBar", () => {
     expect(hiddenOn(tip)).toEqual(["wide"])
   })
 
-  it("keeps the count on one line, truncated, so the actions need not wrap below it", () => {
+  it("never shortens or squeezes the count, so a cut never shows a wrong number", () => {
     renderWithUi(
-      <SelectionBar count={12} onClear={() => {}}>
+      <SelectionBar count={1234} onClear={() => {}}>
         <button>Order</button>
       </SelectionBar>,
+      { locale: "zh-TW" },
     )
-    const countText = screen.getByText("12 selected")
-    expect(getComputedStyle(countText).whiteSpace).toBe("nowrap")
-    expect(getComputedStyle(countText).textOverflow).toBe("ellipsis")
+    const style = getComputedStyle(screen.getByText("已選 1234 項"))
+    expect(style.whiteSpace).toBe("nowrap")
+    expect(style.textOverflow).not.toBe("ellipsis")
+    expect(style.overflow).not.toBe("hidden")
+    expect(style.flexShrink).toBe("0")
   })
 })
 
