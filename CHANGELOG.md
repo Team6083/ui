@@ -1,5 +1,45 @@
 # Changelog
 
+## [0.4.0] - 2026-12-04
+
+### Minor Changes
+
+- `DataTable`: a column whose `cell` returns `null`, `undefined`, `false` or `""`
+  has no value for that row (`0` still counts as a value). On a phone the card
+  leaves out that line, label included; the `primary` line always stays, and a
+  card keeps at least one line. The table shows the new `emptyCell` prop, e.g.
+  `emptyCell="—"`, read out to screen readers as "No value" / "無資料", or
+  nothing by default. Apps that return a dash today see no change; apps that
+  return `null` lose the empty "label:" lines on cards.
+- `DataTable` takes `onRowClick` to make whole rows clickable with a pointer,
+  e.g. to open a record. Clicks stay with what they land on when that is a link,
+  button, input, other control, the checkbox, the ⋯ menu or anything under
+  `data-row-click-ignore`; drags that select text and clicks that close an open
+  menu or popover do not open a row either. Rows take no focus, so keep a link
+  to the record in the row for keyboards and screen readers.
+- `InfoTip` takes `status`, named like Chakra's `Alert status`: `"info"` (the
+  default gray ⓘ), `"warning"` (an orange triangle) or `"error"` (a red
+  circle). Its button's label is now translated and says what pressing it does
+  ("More info" / "更多資訊", "Show warning" / "查看警告", "Show error" /
+  "查看錯誤") instead of the English "info".
+- `SelectionBar` fits the count and the main action on one line on a phone.
+  Below `sm`, Clear selection is an ✕ with a tooltip (still named "Clear
+  selection" / "取消選取" for screen readers). The count is never shortened;
+  actions that do not fit move to a row of their own. From `sm` up the bar
+  looks as before.
+
+### Patch Changes
+
+- `DataTable`: every checkbox now lines up with the text beside it, in the
+  header, on group headings, on rows and on phone cards; each sat 1.5 to 3px
+  above it. The ⋯ button on a phone card lines up with the card's first line
+  too. A group heading's line sits in the middle of its row, with the same
+  space above and below.
+- `FactList`: a fact is as tall as its own content rather than its grid row,
+  so a badge beside a taller fact no longer stretches. A long unbroken value,
+  such as a URL or a reference, wraps inside its column instead of running into
+  the next, also when it sits in an element such as a `Text`, `Code` or `Link`.
+
 ## [0.3.0] - 2026-11-27
 
 ### Minor Changes
