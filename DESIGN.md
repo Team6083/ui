@@ -115,6 +115,9 @@ rules are the reference here.
   that appears once something is picked, holding the actions and the fields
   they need (e.g. the vendor for a new order). No disabled "Create order from
   0 items" buttons waiting above or below the table.
+  On a phone the bar's Clear selection is an ✕ and the count shortens, so
+  the count and one main action fit on a line; more actions than that move
+  to a row of their own, so keep the rest in a ⋯ menu if they must fit.
 - Never show a disabled main action as the page's call to action. Hide it
   until it can be used, or say beside it what is missing.
 - A record's facts are a `FactList` in a card; amounts that add up are

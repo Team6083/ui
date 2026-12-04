@@ -514,6 +514,66 @@ describe("DataTable pagination", () => {
   })
 })
 
+describe("SelectionBar", () => {
+  // Where an element is display: none: "phone" under a max-width @media, "wide" under a min-width one.
+  // (jsdom applies every @media block whatever its condition, so computed styles cannot tell.)
+  const hiddenOn = (el: Element) => {
+    const found = new Set<string>()
+    const walk = (rules: CSSRuleList, media: string) => {
+      for (const rule of rules) {
+        if (rule instanceof CSSStyleRule && el.matches(rule.selectorText) && rule.style.getPropertyValue("display") === "none")
+          found.add(media.includes("max-width") ? "phone" : media.includes("min-width") ? "wide" : "always")
+        else if ("cssRules" in rule) walk(rule.cssRules as CSSRuleList, rule instanceof CSSMediaRule ? rule.media.mediaText : media)
+      }
+    }
+    for (const sheet of document.styleSheets) walk(sheet.cssRules, "")
+    return [...found]
+  }
+
+  it("is one Clear selection button: its text from sm up, an ✕ below", async () => {
+    const onClear = vi.fn()
+    const user = userEvent.setup()
+    renderWithUi(
+      <SelectionBar count={3} onClear={onClear}>
+        <button>Promote to global</button>
+      </SelectionBar>,
+    )
+    const region = screen.getByRole("region", { name: "3 selected" })
+    const clear = within(region).getByRole("button", { name: "Clear selection" })
+    expect(within(region).getAllByRole("button", { name: "Clear selection", hidden: true })).toHaveLength(1)
+    expect(hiddenOn(within(clear).getByText("Clear selection"))).toEqual(["phone"])
+    expect(hiddenOn(clear.querySelector("svg")!)).toEqual(["wide"])
+    expect(clear.querySelector("svg")).toHaveAttribute("aria-hidden", "true")
+    await user.click(clear)
+    expect(onClear).toHaveBeenCalledOnce()
+  })
+
+  it("names the ✕ in a tooltip shown only below sm", async () => {
+    const user = userEvent.setup()
+    renderWithUi(
+      <SelectionBar count={2} onClear={() => {}}>
+        <button>Order</button>
+      </SelectionBar>,
+      { locale: "zh-TW" },
+    )
+    await user.hover(screen.getByRole("button", { name: "取消選取" }))
+    const tip = await screen.findByRole("tooltip", { hidden: true })
+    expect(tip).toHaveTextContent("取消選取")
+    expect(hiddenOn(tip)).toEqual(["wide"])
+  })
+
+  it("keeps the count on one line, truncated, so the actions need not wrap below it", () => {
+    renderWithUi(
+      <SelectionBar count={12} onClear={() => {}}>
+        <button>Order</button>
+      </SelectionBar>,
+    )
+    const countText = screen.getByText("12 selected")
+    expect(getComputedStyle(countText).whiteSpace).toBe("nowrap")
+    expect(getComputedStyle(countText).textOverflow).toBe("ellipsis")
+  })
+})
+
 describe("FilterBar", () => {
   it("searches, keeps the filters behind one button with their count, and clears them", async () => {
     const onSearch = vi.fn()
