@@ -1,4 +1,20 @@
 import { createSystem, defaultConfig, defineConfig } from "@chakra-ui/react"
+import {
+  checkboxAnatomy,
+  checkboxCardAnatomy,
+  colorPickerAnatomy,
+  comboboxAnatomy,
+  datePickerAnatomy,
+  numberInputAnatomy,
+  pinInputAnatomy,
+  radioCardAnatomy,
+  radioGroupAnatomy,
+  ratingGroupAnatomy,
+  segmentGroupAnatomy,
+  selectAnatomy,
+  switchAnatomy,
+  tagsInputAnatomy,
+} from "@chakra-ui/react/anatomy"
 
 // Team theme on top of Chakra's defaults. Anything not defined here stays
 // Chakra's default; only override a token once the team has decided on it.
@@ -14,8 +30,70 @@ const SHADES = ["50", "100", "200", "300", "400", "500", "600", "700", "800", "9
 const ref = (shade: string) => `{colors.${BRAND_HUE}.${shade}}`
 const modes = (light: string, dark: string) => ({ value: { _light: light, _dark: dark } })
 
+// Read-only fields. Chakra gives a read-only field no look of its own, so it
+// passed for an editable one until someone typed into it. Here a read-only
+// value keeps full-strength text, to read and copy, unlike disabled's fade:
+// - a field with a box (input, select, picker…) gets a muted fill. The subtle
+//   variant is filled already, so it trades its fill for a plain border instead.
+// - a choice (checkbox, radio, switch, card) is filled muted gray, a checked
+//   one a step darker with its mark in the text color, never the palette's.
+// - buttons that would change the value (steppers, clear, open, remove a tag)
+//   are hidden. The focus ring stays: keyboard users still tab onto the field.
+// Slider and NativeSelect are left alone: Slider marks no read-only state to
+// style, and a native <select> ignores readonly, so it would only look locked.
+const READ_ONLY_BOX = { _readOnly: { bg: "bg.muted", cursor: "default" } }
+const READ_ONLY_SUBTLE_BOX = { _readOnly: { bg: "transparent", borderColor: "border" } }
+// Checked styles nest under _readOnly, so they outrank each variant's own.
+const checked = (style: object) => ({ _checked: style, _indeterminate: style })
+const MARK = { bg: "bg.muted", borderColor: "border.emphasized", cursor: "default", ...checked({ bg: "bg.emphasized", borderColor: "border.emphasized", color: "fg" }) }
+const READ_ONLY_MARK = { _readOnly: MARK }
+const READ_ONLY_CARD = {
+  _readOnly: { bg: "bg.muted", cursor: "default", ...checked({ bg: "bg.muted", color: "fg", borderColor: "fg.subtle", boxShadowColor: "fg.subtle" }) },
+}
+const READ_ONLY_SWITCH = { _readOnly: { bg: "bg.muted", cursor: "default", ...checked({ bg: "fg.subtle" }) } }
+const READ_ONLY_CURSOR = { _readOnly: { cursor: "default" } }
+const HIDDEN_WHEN_READ_ONLY = { "[data-readonly] &": { display: "none" } }
+
+/** A field whose `slot` is its box, plus the parts to hide when it is read-only. */
+function readOnlyBox(slots: string[], slot: string, hidden: string[] = [], extra: Record<string, object> = {}) {
+  return {
+    slots,
+    base: { [slot]: READ_ONLY_BOX, ...Object.fromEntries(hidden.map((part) => [part, HIDDEN_WHEN_READ_ONLY])), ...extra },
+    variants: { variant: { subtle: { [slot]: READ_ONLY_SUBTLE_BOX } } },
+  }
+}
+
 const config = defineConfig({
   theme: {
+    recipes: {
+      input: { base: READ_ONLY_BOX, variants: { variant: { subtle: READ_ONLY_SUBTLE_BOX } } },
+      textarea: { base: READ_ONLY_BOX, variants: { variant: { subtle: READ_ONLY_SUBTLE_BOX } } },
+    },
+    slotRecipes: {
+      // Number and pin inputs copy Chakra's input recipe, so they need their own.
+      // A number input marks only its input read-only, so the steppers look for it.
+      numberInput: readOnlyBox(numberInputAnatomy.keys(), "input", [], {
+        control: { "[data-scope=number-input]:has([data-part=input][readonly]) &": { display: "none" } },
+      }),
+      pinInput: readOnlyBox(pinInputAnatomy.keys(), "input"),
+      select: readOnlyBox(selectAnatomy.keys(), "trigger", ["indicator", "clearTrigger"]),
+      combobox: readOnlyBox(comboboxAnatomy.keys(), "input", ["trigger", "clearTrigger"]),
+      // A tag keeps a white chip with a border, so it still reads as a tag on the muted fill.
+      tagsInput: readOnlyBox(tagsInputAnatomy.keys(), "control", ["itemDeleteTrigger", "clearTrigger"], {
+        itemPreview: { "[data-readonly] &": { bg: "bg", borderWidth: "1px" } },
+      }),
+      datePicker: readOnlyBox(datePickerAnatomy.keys(), "input", ["trigger", "clearTrigger"]),
+      colorPicker: readOnlyBox(colorPickerAnatomy.keys(), "channelInput"),
+      checkbox: { slots: checkboxAnatomy.keys(), base: { root: READ_ONLY_CURSOR, control: READ_ONLY_MARK } },
+      radioGroup: { slots: radioGroupAnatomy.keys(), base: { item: READ_ONLY_CURSOR, itemControl: READ_ONLY_MARK } },
+      switch: { slots: switchAnatomy.keys(), base: { root: READ_ONLY_CURSOR, control: READ_ONLY_SWITCH } },
+      // A card's check or radio mark is not marked read-only itself, so it looks to the card.
+      checkboxCard: { slots: checkboxCardAnatomy.keys(), base: { root: READ_ONLY_CARD, indicator: { "[data-readonly] &": MARK } } },
+      radioCard: { slots: radioCardAnatomy.keys(), base: { item: READ_ONLY_CARD, itemIndicator: { "[data-readonly] &": MARK } } },
+      // Segments and stars already show their value plainly: they only stop looking clickable.
+      segmentGroup: { slots: segmentGroupAnatomy.keys(), base: { item: READ_ONLY_CURSOR } },
+      ratingGroup: { slots: ratingGroupAnatomy.keys(), base: { item: READ_ONLY_CURSOR } },
+    },
     tokens: {
       colors: {
         brand: Object.fromEntries(SHADES.map((s) => [s, { value: ref(s) }])),

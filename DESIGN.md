@@ -122,6 +122,12 @@ rules are the reference here.
   until it can be used, or say beside it what is missing.
 - A record's facts are a `FactList` in a card; amounts that add up are
   `Totals` under the table, the total emphasized.
+- A value that can never be edited is a fact, in a `FactList`, not a
+  read-only field. A field is `readOnly` only when it can be edited, just not
+  now (the record is locked, or the user may not edit it); the theme gives it
+  a muted look with full-strength text. `disabled` is for a field that does not
+  apply yet, and its value is not sent. Slider and `NativeSelect` show no
+  read-only state: use `Select` for a choice that may be read-only.
 - Show people and things by name, never by id. An id on screen is a bug.
 - Counts go in a `Badge` (a `TitleBar`'s `after`), not in parentheses
   inside a link.
