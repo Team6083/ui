@@ -1,4 +1,5 @@
 import { createSystem, defaultConfig, defineConfig } from "@chakra-ui/react"
+import { comboboxAnatomy, datePickerAnatomy, selectAnatomy, tagAnatomy } from "@chakra-ui/react/anatomy"
 
 // Team theme on top of Chakra's defaults. Anything not defined here stays
 // Chakra's default; only override a token once the team has decided on it.
@@ -14,12 +15,21 @@ const SHADES = ["50", "100", "200", "300", "400", "500", "600", "700", "800", "9
 const ref = (shade: string) => `{colors.${BRAND_HUE}.${shade}}`
 const modes = (light: string, dark: string) => ({ value: { _light: light, _dark: dark } })
 
+const ICON_BUTTON = { cursor: "button", _disabled: { cursor: "disabled" } }
+
 const config = defineConfig({
   theme: {
     tokens: {
       colors: {
         brand: Object.fromEntries(SHADES.map((s) => [s, { value: ref(s) }])),
       },
+    },
+    // Chakra leaves these small icon buttons with the arrow cursor; every other button gets the pointer.
+    slotRecipes: {
+      combobox: { slots: comboboxAnatomy.keys(), base: { trigger: ICON_BUTTON, clearTrigger: ICON_BUTTON } },
+      select: { slots: selectAnatomy.keys(), base: { clearTrigger: ICON_BUTTON } },
+      tag: { slots: tagAnatomy.keys(), base: { closeTrigger: ICON_BUTTON } },
+      datePicker: { slots: datePickerAnatomy.keys(), base: { trigger: ICON_BUTTON, clearTrigger: ICON_BUTTON } },
     },
     semanticTokens: {
       colors: {

@@ -15,4 +15,12 @@ describe("theme", () => {
       expect(css).toContain(`"--chakra-colors-brand-${shade}":`);
     }
   });
+
+  it("gives Chakra's small icon buttons the pointer like every other button", () => {
+    const slots = { combobox: ["trigger", "clearTrigger"], select: ["clearTrigger"], tag: ["closeTrigger"], datePicker: ["trigger", "clearTrigger"] };
+    for (const [recipe, names] of Object.entries(slots)) {
+      const base = system.getSlotRecipe(recipe)?.base as Record<string, { cursor?: string }>;
+      for (const name of names) expect(base[name]?.cursor, `${recipe}.${name}`).toBe("button");
+    }
+  });
 });
