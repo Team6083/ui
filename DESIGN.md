@@ -123,6 +123,10 @@ rules are the reference here.
 - A record's facts are a `FactList` in a card; amounts that add up are
   `Totals` under the table, the total emphasized.
 - Show people and things by name, never by id. An id on screen is a bug.
+- Picking people is a `MemberCombobox`, one or several (`multiple`), never a
+  `Select` of names: people search by name, username, email or a number they
+  know, and the combobox searches all of them the same way in every app.
+  Pass other things to find someone by as `keywords`.
 - Counts go in a `Badge` (a `TitleBar`'s `after`), not in parentheses
   inside a link.
 - Dates: `toLocaleDateString` with the time only when it matters, short form

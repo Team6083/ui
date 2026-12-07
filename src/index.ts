@@ -71,6 +71,7 @@ export {
   type MemberAvatarProps,
   type MemberNameProfile,
 } from "./blocks/member-avatar.js"
+export { MemberCombobox, memberMatches, type ComboboxMember, type MemberComboboxProps } from "./blocks/member-combobox.js"
 export {
   EmptyState,
   PageColumn,

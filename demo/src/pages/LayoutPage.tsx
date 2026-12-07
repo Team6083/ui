@@ -1,5 +1,5 @@
-import { Badge, Box, Button, Card, HStack, IconButton, Stack, Text } from "@chakra-ui/react"
-import { AppCommitProvider, BuildInfo, EmptyState, MemberAvatar, TitleBar } from "@team6083/ui"
+import { Badge, Box, Button, Card, Field, HStack, IconButton, Stack, Text } from "@chakra-ui/react"
+import { AppCommitProvider, BuildInfo, EmptyState, MemberAvatar, MemberCombobox, memberDisplayName, TitleBar, type ComboboxMember } from "@team6083/ui"
 import { LuArrowLeft, LuInbox, LuListChecks, LuLock, LuPencil, LuPlus, LuRefreshCw } from "react-icons/lu"
 
 import { AVATARS } from "../avatars"
@@ -26,7 +26,15 @@ const BUILD_CASES = [
   },
 ]
 
-const PEOPLE = ["Alex Chen", "林怡君", "Jordan Lee", "王小明", "Sam Rivera", "陳柏翰"]
+// One list for MemberAvatar and MemberCombobox: profiles as the account server's claims carry them.
+const MEMBERS: ComboboxMember[] = [
+  { id: "7f3a9c21-0b4e", given_name: "Alex", family_name: "Chen", username: "alexc", email: "alex@example.com", picture: AVATARS["Alex Chen"] },
+  { id: "c41d0e88-2a7b", given_name: "怡君", family_name: "林", username: "yijun", email: "yijun.lin@example.com", keywords: ["B11205033"], picture: AVATARS["林怡君"] },
+  { id: "e9b2f610-4c3d", given_name: "Jordan", family_name: "Lee", nickname: "JJ", name_preference: "nickname", username: "jlee", email: "jordan@example.com", picture: AVATARS["Jordan Lee"] },
+  { id: "05a7d3e4-9f81", given_name: "小明", family_name: "王", username: "xiaoming", email: "wang.xm@example.com", keywords: ["B11205071"] },
+  { id: "8c6e1b2a-7d05", given_name: "Sam", family_name: "Rivera", email: "sam.rivera@example.com" },
+  { id: "3b9f4e72-1a6c", given_name: "Hiroshi", family_name: "Tanaka", name_order_preference: "family_given", username: "htanaka", email: "tanaka@example.com" },
+]
 
 export function LayoutPage() {
   return (
@@ -278,19 +286,49 @@ export function LayoutPage() {
 
       <Example
         title="MemberAvatar"
-        description="A person's picture, or, without one, their initials on a color picked from their name: the same person gets the same color in every app."
-        code={`<MemberAvatar name="林怡君" image={member.avatarUrl} />`}
+        description="A person's picture, or, without one, their initials on a color picked from their name: the same person gets the same color in every app. Build the name with memberDisplayName: a nickname when the member prefers it (JJ), family name first for Chinese, Japanese and Korean names or when the member asks for it (Tanaka Hiroshi)."
+        code={`const name = memberDisplayName(profile)
+
+<MemberAvatar name={name} image={profile.picture} />`}
       >
         <HStack gap="4" wrap="wrap">
-          {PEOPLE.map((name) => (
-            <Stack key={name} align="center" gap="1">
-              <MemberAvatar name={name} image={AVATARS[name]} />
-              <Text textStyle="xs" color="fg.muted">
-                {name}
-              </Text>
-            </Stack>
-          ))}
+          {MEMBERS.map((member) => {
+            const name = memberDisplayName(member)
+            return (
+              <Stack key={member.id} align="center" gap="1">
+                <MemberAvatar name={name} image={member.picture} />
+                <Text textStyle="xs" color="fg.muted">
+                  {name}
+                </Text>
+              </Stack>
+            )
+          })}
         </HStack>
+      </Example>
+
+      <Example
+        title="MemberCombobox"
+        description="Pick members by typing any part of their name, username, keywords (a student number here) or email before the @, or the start of their id. Shows each name the way memberDisplayName builds it. With name, the picked ids go into the form."
+        code={`<Field.Root required>
+  <Field.Label>Member</Field.Label>
+  <MemberCombobox members={members} name="userId" />
+</Field.Root>
+
+<MemberCombobox members={members} multiple value={ids} onValueChange={(e) => setIds(e.value)} />`}
+      >
+        <Stack gap="4" maxW="sm">
+          <Field.Root required>
+            <Field.Label>
+              Member
+              <Field.RequiredIndicator />
+            </Field.Label>
+            <MemberCombobox members={MEMBERS} name="userId" />
+          </Field.Root>
+          <Field.Root>
+            <Field.Label>Participants</Field.Label>
+            <MemberCombobox members={MEMBERS} multiple defaultValue={[MEMBERS[1]!.id]} />
+          </Field.Root>
+        </Stack>
       </Example>
 
       <Example

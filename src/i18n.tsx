@@ -17,6 +17,12 @@ export interface UiMessages {
   tip: { info: string; warning: string; error: string }
   shell: { menu: string; openMenu: string; signIn: string; signOut: string; language: string }
   build: { details: string; thisPage: string; version: string; commit: string; builtAt: string; copy: string; copied: string }
+  member: {
+    placeholder: string
+    empty: string
+    /** {name} is the member's name. */
+    remove: string
+  }
   data: {
     selectAll: string
     selectRow: string
@@ -84,6 +90,7 @@ export const uiMessages: Record<UiLocale, UiMessages> = {
     tip: { info: "More info", warning: "Show warning", error: "Show error" },
     shell: { menu: "Menu", openMenu: "Open menu", signIn: "Sign in", signOut: "Sign out", language: "Language" },
     build: { details: "Build details", thisPage: "This page", version: "Version", commit: "Commit", builtAt: "Built", copy: "Copy", copied: "Copied" },
+    member: { placeholder: "Search members", empty: "No matching members", remove: "Remove {name}" },
     data: {
       selectAll: "Select all",
       selectRow: "Select row",
@@ -144,6 +151,7 @@ export const uiMessages: Record<UiLocale, UiMessages> = {
     tip: { info: "更多資訊", warning: "查看警告", error: "查看錯誤" },
     shell: { menu: "選單", openMenu: "開啟選單", signIn: "登入", signOut: "登出", language: "語言" },
     build: { details: "建置資訊", thisPage: "此頁面", version: "版本", commit: "Commit", builtAt: "建置時間", copy: "複製", copied: "已複製" },
+    member: { placeholder: "搜尋成員", empty: "找不到符合的成員", remove: "移除{name}" },
     data: {
       selectAll: "全選",
       selectRow: "選取這一列",

@@ -1,0 +1,103 @@
+import { screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+
+import { renderWithUi } from "../test-utils.js"
+import { MemberCombobox, memberMatches, type ComboboxMember } from "./member-combobox.js"
+
+const lin: ComboboxMember = {
+  id: "7f3a9c21-0b4e-4d2a-9e61-5c8d2f1a0b37",
+  given_name: "怡君",
+  family_name: "林",
+  username: "yijun",
+  email: "yijun.lin@example.org",
+  keywords: ["B11205033"],
+}
+const ada: ComboboxMember = {
+  id: "c41d0e88-2a7b-4f19-8c3e-6b5a9d2e7f04",
+  given_name: "Ada",
+  family_name: "Lovelace",
+  nickname: "Countess",
+  username: "ada",
+  email: "ada@math.example.org",
+}
+
+describe("memberMatches", () => {
+  it.each([
+    ["怡君", lin],
+    ["林怡", lin],
+    ["LOVE", ada],
+    ["countess", ada],
+    ["lovelace ada", ada],
+    ["jun", lin],
+    ["yijun.l", lin],
+    ["math", null],
+    ["ada@math", ada],
+    ["example.org", null],
+    ["7f3a", lin],
+    ["0b4e", null],
+    ["1205", lin],
+    ["", lin],
+  ])("%s", (query, expected) => {
+    const found = [lin, ada].filter((member) => memberMatches(member, query))
+    expect(found).toEqual(expected ? (query ? [expected] : [lin, ada]) : [])
+  })
+
+  it("ignores accents", () => {
+    expect(memberMatches({ id: "1", name: "José Núñez" }, "nunez")).toBe(true)
+  })
+})
+
+describe("MemberCombobox", () => {
+  it("filters by what is typed and shows the username and email", async () => {
+    const user = userEvent.setup()
+    renderWithUi(<MemberCombobox members={[lin, ada]} />)
+    await user.click(screen.getByRole("combobox"))
+    // Typed key by key, jsdom drops a character once the list changes, Chakra's own examples included.
+    await user.paste("b112")
+    const options = await screen.findAllByRole("option")
+    expect(options).toHaveLength(1)
+    expect(options[0]).toHaveTextContent("林怡君")
+    expect(options[0]).toHaveTextContent("yijun · yijun.lin@example.org")
+  })
+
+  it("submits the picked id under its name", async () => {
+    const user = userEvent.setup()
+    const { container } = renderWithUi(
+      <form>
+        <MemberCombobox members={[lin, ada]} name="userId" />
+      </form>,
+    )
+    await user.type(screen.getByRole("combobox"), "ada")
+    await user.click(await screen.findByRole("option", { name: /Ada Lovelace/ }))
+    const form = container.querySelector("form")!
+    expect(new FormData(form).getAll("userId")).toEqual([ada.id])
+    expect(screen.getByRole("combobox")).toHaveValue("Ada Lovelace")
+  })
+
+  it("picks several as removable tags", async () => {
+    const user = userEvent.setup()
+    const onValueChange = vi.fn()
+    const { container } = renderWithUi(
+      <form>
+        <MemberCombobox members={[lin, ada]} name="ids" multiple defaultValue={[lin.id, ada.id]} onValueChange={onValueChange} />
+      </form>,
+    )
+    expect(new FormData(container.querySelector("form")!).getAll("ids")).toEqual([lin.id, ada.id])
+    await user.click(screen.getByRole("button", { name: "Remove 林怡君" }))
+    expect(onValueChange).toHaveBeenLastCalledWith(expect.objectContaining({ value: [ada.id] }))
+    expect(screen.queryByRole("button", { name: "Remove 林怡君" })).not.toBeInTheDocument()
+  })
+
+  it("is only required until something is picked when picking several", () => {
+    renderWithUi(<MemberCombobox members={[lin, ada]} multiple required defaultValue={[lin.id]} />)
+    expect(screen.getByRole("combobox")).not.toBeRequired()
+  })
+
+  it("speaks the app's language", async () => {
+    const user = userEvent.setup()
+    renderWithUi(<MemberCombobox members={[lin]} />, { locale: "zh-TW" })
+    const input = screen.getByPlaceholderText("搜尋成員")
+    await user.type(input, "zzz")
+    expect(await screen.findByText("找不到符合的成員")).toBeInTheDocument()
+  })
+})
