@@ -64,7 +64,13 @@ export {
   type NavLink,
   type RenderLink,
 } from "./blocks/app-shell.js"
-export { avatarPaletteFor, MemberAvatar, type MemberAvatarProps } from "./blocks/member-avatar.js"
+export {
+  avatarPaletteFor,
+  MemberAvatar,
+  memberDisplayName,
+  type MemberAvatarProps,
+  type MemberNameProfile,
+} from "./blocks/member-avatar.js"
 export {
   EmptyState,
   PageColumn,
