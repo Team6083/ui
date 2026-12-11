@@ -63,7 +63,7 @@ export function memberMatches(member: ComboboxMember, query: string): boolean {
  * same way everywhere (see `memberMatches`) and submits ids in a form.
  * Other `Combobox.Root` props pass through, including `multiple`.
  */
-export function MemberCombobox({ members, name, placeholder, value, defaultValue, onValueChange, onInputValueChange, multiple, required, ...rest }: MemberComboboxProps) {
+export function MemberCombobox({ members, name, placeholder, value, defaultValue, onValueChange, onInputValueChange, multiple, required, readOnly, ...rest }: MemberComboboxProps) {
   const t = useUiMessages().member
   const field = useFieldContext()
   const [query, setQuery] = useState("")
@@ -90,6 +90,7 @@ export function MemberCombobox({ members, name, placeholder, value, defaultValue
       openOnClick
       {...rest}
       multiple={multiple}
+      readOnly={readOnly}
       required={multiple ? !!isRequired && selected.length === 0 : isRequired}
       collection={collection}
       value={selected}
@@ -103,7 +104,7 @@ export function MemberCombobox({ members, name, placeholder, value, defaultValue
       }}
     >
       {multiple && pickedMembers.length > 0 && (
-        <PickedTags members={pickedMembers} removeLabel={t.remove} />
+        <PickedTags members={pickedMembers} removeLabel={t.remove} readOnly={readOnly ?? field?.readOnly} />
       )}
       <Combobox.Control>
         <Combobox.Input placeholder={placeholder ?? t.placeholder} />
@@ -144,7 +145,7 @@ export function MemberCombobox({ members, name, placeholder, value, defaultValue
   )
 }
 
-function PickedTags({ members, removeLabel }: { members: ComboboxMember[]; removeLabel: string }) {
+function PickedTags({ members, removeLabel, readOnly }: { members: ComboboxMember[]; removeLabel: string; readOnly?: boolean }) {
   return (
     <Combobox.Context>
       {(combobox) => (
@@ -158,7 +159,8 @@ function PickedTags({ members, removeLabel }: { members: ComboboxMember[]; remov
                   <MemberAvatar name={label} image={member.picture} size="full" css={{ "--avatar-font-size": "calc(var(--tag-avatar-size) * 0.45)" }} />
                 </Tag.StartElement>
                 <Tag.Label>{label}</Tag.Label>
-                {!combobox.disabled && (
+                {/* Zag's clearValue ignores readOnly, so the ✕ must not be there. */}
+                {!combobox.disabled && !readOnly && (
                   <Tag.EndElement>
                     <Tag.CloseTrigger aria-label={removeLabel.replace("{name}", label)} onClick={() => combobox.clearValue(member.id)} />
                   </Tag.EndElement>

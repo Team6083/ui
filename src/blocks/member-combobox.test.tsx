@@ -1,3 +1,4 @@
+import { Field } from "@chakra-ui/react"
 import { screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
@@ -91,6 +92,20 @@ describe("MemberCombobox", () => {
   it("is only required until something is picked when picking several", () => {
     renderWithUi(<MemberCombobox members={[lin, ada]} multiple required defaultValue={[lin.id]} />)
     expect(screen.getByRole("combobox")).not.toBeRequired()
+  })
+
+  it.each([
+    ["readOnly", <MemberCombobox key="a" members={[lin, ada]} multiple readOnly defaultValue={[lin.id]} />],
+    [
+      "a read-only Field",
+      <Field.Root key="b" readOnly>
+        <MemberCombobox members={[lin, ada]} multiple defaultValue={[lin.id]} />
+      </Field.Root>,
+    ],
+  ])("keeps picked members but not their remove button with %s", (_, ui) => {
+    renderWithUi(ui)
+    expect(screen.getAllByText("林怡君").length).toBeGreaterThan(0)
+    expect(screen.queryByRole("button", { name: "Remove 林怡君" })).not.toBeInTheDocument()
   })
 
   it("speaks the app's language", async () => {
