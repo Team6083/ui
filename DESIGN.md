@@ -129,6 +129,9 @@ rules are the reference here.
   apply yet, and its value is not sent. Slider and `NativeSelect` show no
   read-only state: use `Select` for a choice that may be read-only.
 - Show people and things by name, never by id. An id on screen is a bug.
+  (`MemberCombobox` falls back from name to username to email, and shows the id
+  only for a member with none of them: the data is wrong, and an id tells you
+  which member to fix, where an empty option would not.)
 - Picking people is a `MemberCombobox`, one or several (`multiple`), never a
   `Select` of names: people search by name, username, email or a number they
   know, and the combobox searches all of them the same way in every app.

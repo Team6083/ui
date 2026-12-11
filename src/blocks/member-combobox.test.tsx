@@ -3,7 +3,7 @@ import { screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
 import { renderWithUi } from "../test-utils.js"
-import { MemberCombobox, memberMatches, type ComboboxMember } from "./member-combobox.js"
+import { MemberCombobox, memberLabel, memberMatches, type ComboboxMember } from "./member-combobox.js"
 
 const lin: ComboboxMember = {
   id: "7f3a9c21-0b4e-4d2a-9e61-5c8d2f1a0b37",
@@ -37,14 +37,27 @@ describe("memberMatches", () => {
     ["7f3a", lin],
     ["0b4e", null],
     ["1205", lin],
-    ["", lin],
   ])("%s", (query, expected) => {
     const found = [lin, ada].filter((member) => memberMatches(member, query))
-    expect(found).toEqual(expected ? (query ? [expected] : [lin, ada]) : [])
+    expect(found).toEqual(expected ? [expected] : [])
+  })
+
+  it("matches every member when nothing is typed", () => {
+    expect([lin, ada].filter((member) => memberMatches(member, "  "))).toEqual([lin, ada])
+    expect([lin, ada].filter((member) => memberMatches(member, ""))).toEqual([lin, ada])
   })
 
   it("ignores accents", () => {
     expect(memberMatches({ id: "1", name: "José Núñez" }, "nunez")).toBe(true)
+  })
+})
+
+describe("memberLabel", () => {
+  it("falls back from name to username to email, and to the id only when nothing else exists", () => {
+    expect(memberLabel({ id: "1", given_name: "Ada", username: "ada" })).toBe("Ada")
+    expect(memberLabel({ id: "1", username: "ada", email: "ada@example.org" })).toBe("ada")
+    expect(memberLabel({ id: "1", email: "ada@example.org" })).toBe("ada@example.org")
+    expect(memberLabel({ id: "1" })).toBe("1")
   })
 })
 
