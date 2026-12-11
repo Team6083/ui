@@ -4,6 +4,7 @@ import { LuGithub } from "react-icons/lu"
 
 import { useDemoState } from "../demo-state"
 import { Example } from "../Example"
+import { FieldStates } from "../FieldStates"
 import { WidthSwitch } from "../WidthSwitch"
 
 const SHADES = ["50", "100", "200", "300", "400", "500", "600", "700", "800", "900", "950"]
@@ -142,6 +143,19 @@ import { UiProvider } from "@team6083/ui"
             <Button variant="ghost">Ghost</Button>
           </HStack>
         </Stack>
+      </Example>
+
+      <Example
+        title="Field states"
+        description="Read-only is for a value that can be edited, just not now. Its text stays full strength to read and copy, where disabled fades: a box gets a muted fill (the subtle variant a plain border), a choice turns gray, and buttons that would change the value hide. A value that can never be edited belongs in a FactList. Slider and NativeSelect have no read-only look: Slider marks no read-only state, and a native select ignores readonly, so use Select."
+        code={`
+<Field.Root readOnly>
+  <Field.Label>訂單編號</Field.Label>
+  <Input value={order.number} />
+</Field.Root>
+`}
+      >
+        <FieldStates />
       </Example>
     </>
   )
