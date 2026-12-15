@@ -30,21 +30,17 @@ export interface DataPagination {
   pageSizes?: number[]
   /** Total rows when the server pages (`rows` is then the current page); leave out to page `rows` in the browser. */
   count?: number
-}
-
-/**
- * Paging for a server that pages by cursor and gives no total: `rows` is the
- * current page, already sorted, and the pager offers only the previous and the
- * next page. The app keeps the cursors of the pages visited.
- */
-export interface DataCursorPagination {
-  /** 1-based number of the page shown. */
-  page: number
-  /** Whether the server gave a cursor for a page after this one. */
-  hasNext: boolean
-  onPrevious: () => void
-  onNext: () => void
-  /** A page is being fetched: both buttons wait for it. */
+  /**
+   * The server pages one step at a time (by cursor): whether there is a page
+   * after this one. `rows` is then the current page, and the pager offers the
+   * previous and the next page, calling `onPageChange(page - 1)` or
+   * `onPageChange(page + 1)`; the app keeps the cursor of each page it has
+   * visited. Pass a boolean on every page, `false` on the last: left out, the
+   * pages are numbered. With `count` too, the pager also shows the page count
+   * and the total, still without jumping to a page.
+   */
+  hasNext?: boolean
+  /** A page is being fetched: the pager's buttons wait for it, and the table is marked busy. */
   loading?: boolean
 }
 
@@ -119,11 +115,10 @@ export interface DataTableProps<T> extends Omit<TableRootProps, "children" | "ro
   sort?: DataSort
   /**
    * Splits the rows into pages, under the table. Picks persist across pages;
-   * the header checkbox picks the current page. When the server pages by
-   * cursor and has no total, pass `hasNext` and `onPrevious`/`onNext` instead
-   * (`DataCursorPagination`).
+   * the header checkbox picks the current page. When the server pages, pass
+   * `count` (a total) or `hasNext` (a cursor), or both.
    */
-  pagination?: DataPagination | DataCursorPagination
+  pagination?: DataPagination
   /** A row's actions, folded into one ⋯ menu at the end of the row. */
   rowActions?: (row: T) => RowAction[]
   /**
@@ -179,8 +174,6 @@ function nextSort(by: DataSort["by"], key: string, directions: readonly SortDire
   const next = directions[directions.indexOf(by.direction) + 1]
   return next ? { key, direction: next } : null
 }
-
-const isCursor = (p: DataPagination | DataCursorPagination | undefined): p is DataCursorPagination => p !== undefined && "hasNext" in p
 
 function groupRows<T>(rows: T[], groupBy?: (row: T) => string): [string, T[]][] {
   if (!groupBy) return [["", rows]]
@@ -290,28 +283,6 @@ const hasValue = (v: ReactNode) => v !== null && v !== undefined && v !== false 
 
 const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? ""))
 
-// The pager of a cursor-paged list: previous and next around the page number, the same buttons as
-// the numbered pager. With no total there is no range to show and no page to jump to.
-function CursorPager({ pagination }: { pagination: DataCursorPagination }) {
-  const m = useUiMessages().data
-  const { page, hasNext, loading, onPrevious, onNext } = pagination
-  return (
-    <Flex as="nav" aria-label={m.pagination} justify="end">
-      <ButtonGroup variant="ghost" size="sm" attached={false}>
-        <IconButton aria-label={m.previousPage} disabled={page <= 1 || loading} onClick={onPrevious}>
-          <LuChevronLeft />
-        </IconButton>
-        <Text textStyle="sm" px="2" fontVariantNumeric="tabular-nums" aria-live="polite">
-          {fill(m.pageNumber, { page })}
-        </Text>
-        <IconButton aria-label={m.nextPage} disabled={!hasNext || loading} onClick={onNext}>
-          <LuChevronRight />
-        </IconButton>
-      </ButtonGroup>
-    </Flex>
-  )
-}
-
 // An unsorted header shows, faintly, where a click takes it: both ways, or the one way the column sorts.
 function sortArrow(dir: SortDirection | null, directions: readonly SortDirection[]) {
   if (dir) return dir === "asc" ? <LuArrowUp /> : <LuArrowDown />
@@ -350,10 +321,11 @@ export function DataTable<T>({
   // Style props (margins, width…) go on the whole block; the rest (size, variant, aria-label…) on the table.
   const [blockStyle, tableProps] = useChakraContext().splitCssProps(rest)
 
-  const cursor = isCursor(pagination) ? pagination : undefined
-  const paged = isCursor(pagination) ? undefined : pagination
+  // A cursor pages one step at a time: previous and next, never a page picked out of a list.
+  const stepped = pagination?.hasNext !== undefined
+  const serverPaged = pagination !== undefined && (pagination.count !== undefined || stepped)
   // When the server pages it also sorts: the table keeps `rows` in the order they came.
-  const manualSort = sort?.manual === true || cursor !== undefined || paged?.count !== undefined
+  const manualSort = sort?.manual === true || serverPaged
   // Sorting in the browser needs a value to compare; a manual sort only needs to know the column sorts.
   const canSort = (c: DataColumn<T>) => c.sortValue !== undefined || (manualSort && c.sortDirections !== undefined)
 
@@ -374,19 +346,22 @@ export function DataTable<T>({
   // A group's label sees the whole group, even when its rows span pages (in server paging, only the rows it was given).
   const fullGroups = new Map(groupBy ? groupRows(sorted, groupBy) : [])
 
-  // A cursor-paged list is always the current page as it came: nothing to slice and no page count.
-  const total = paged ? (paged.count ?? sorted.length) : sorted.length
-  const pageSize = Math.max(1, paged?.pageSize ?? 1)
+  // With no total (a cursor alone) `total` is just this page's rows, and the page count is unknown.
+  const total = pagination ? (pagination.count ?? sorted.length) : sorted.length
+  const knownTotal = pagination !== undefined && (pagination.count !== undefined || !stepped)
+  const pageSize = Math.max(1, pagination?.pageSize ?? 1)
   const pageCount = Math.max(1, Math.ceil(total / pageSize))
-  const page = paged ? Math.min(Math.max(1, paged.page), pageCount) : 1
-  const pageRows = paged && paged.count === undefined ? sorted.slice((page - 1) * pageSize, page * pageSize) : sorted
+  // A cursor's page is taken as given: with no total there is no last page to hold it to.
+  const page = !pagination ? 1 : knownTotal ? Math.min(Math.max(1, pagination.page), pageCount) : Math.max(1, pagination.page)
+  const pageRows = pagination && !serverPaged ? sorted.slice((page - 1) * pageSize, page * pageSize) : sorted
 
   // A list that shrank below the current page asks the app for the last page once, not on every render.
-  const paginationRef = useRef(paged)
+  // Not with a cursor: it can only step back, one page at a time, from where it is.
+  const paginationRef = useRef(pagination)
   useEffect(() => {
-    paginationRef.current = paged
+    paginationRef.current = pagination
   })
-  const requestedPage = paged?.page
+  const requestedPage = stepped ? undefined : pagination?.page
   const loaded = total > 0 // an empty total is usually rows still loading; keep the requested page until they arrive
   useEffect(() => {
     if (loaded && requestedPage !== undefined && requestedPage > pageCount) paginationRef.current?.onPageChange(pageCount)
@@ -404,17 +379,6 @@ export function DataTable<T>({
     window.addEventListener("pointerdown", onPress, true)
     return () => window.removeEventListener("pointerdown", onPress, true)
   }, [rowsClickable])
-
-  // An empty page after the first (its rows went away meanwhile) keeps the way back.
-  if (rows.length === 0 && empty)
-    return cursor && cursor.page > 1 ? (
-      <Box display="flex" flexDirection="column" gap="3" {...blockStyle}>
-        {empty}
-        <CursorPager pagination={cursor} />
-      </Box>
-    ) : (
-      <Box {...blockStyle}>{empty}</Box>
-    )
 
   const selected = new Set(selection?.selected ?? [])
   const selectable = selection ? pageRows.filter((r) => selection.canSelect?.(r) ?? true) : []
@@ -485,24 +449,31 @@ export function DataTable<T>({
     </HStack>
   )
 
-  const sizes = paged ? [...new Set([...(paged.pageSizes ?? [10, 25, 50]), pageSize])].sort((x, y) => x - y) : []
+  const sizes = pagination ? [...new Set([...(pagination.pageSizes ?? [10, 25, 50]), pageSize])].sort((x, y) => x - y) : []
+  // Whether there is another page to go to.
+  const manyPages = stepped ? page > 1 || pagination?.hasNext === true : total > pageSize
+  // Whether a smaller size would split the list; with a cursor and no total, as far as this page tells.
+  const splittable = knownTotal ? total > sizes[0]! : manyPages || rows.length > sizes[0]!
+  // A button that would move to another page waits while one loads.
+  const waiting = pagination?.loading ? { disabled: true } : {}
   // The size select stays while some size would split the list, so a big pick can be undone.
-  const pager = cursor ? (
-    (cursor.page > 1 || cursor.hasNext) && <CursorPager pagination={cursor} />
-  ) : paged && (total > pageSize || (paged.onPageSizeChange && total > sizes[0]!)) && (
+  const pager = pagination && (manyPages || (pagination.onPageSizeChange && splittable)) && (
     <Flex gap="3" align="center" justify="space-between" wrap="wrap">
       <HStack gap="3">
-        <Text textStyle="sm" color="fg.muted" fontVariantNumeric="tabular-nums">
-          {fill(m.range, { from: (page - 1) * pageSize + 1, to: Math.min(page * pageSize, total), total })}
-        </Text>
-        {paged.onPageSizeChange && (
+        {knownTotal && (
+          <Text textStyle="sm" color="fg.muted" fontVariantNumeric="tabular-nums">
+            {/* A cursor cannot say which rows a page holds, only how many there are in all. */}
+            {stepped ? fill(m.rowCount, { total }) : fill(m.range, { from: (page - 1) * pageSize + 1, to: Math.min(page * pageSize, total), total })}
+          </Text>
+        )}
+        {pagination.onPageSizeChange && (
           <NativeSelect.Root size="xs" w="auto">
             <NativeSelect.Field
               aria-label={m.rowsPerPage}
               value={pageSize}
               onChange={(e) => {
-                paged.onPageSizeChange!(Number(e.currentTarget.value))
-                paged.onPageChange(1)
+                pagination.onPageSizeChange!(Number(e.currentTarget.value))
+                pagination.onPageChange(1)
               }}
             >
               {sizes.map((n) => (
@@ -515,50 +486,78 @@ export function DataTable<T>({
           </NativeSelect.Root>
         )}
       </HStack>
-      {total > pageSize && (
-      <Pagination.Root
-        count={total}
-        pageSize={pageSize}
-        page={page}
-        onPageChange={(e) => paged.onPageChange(e.page)}
-        translations={{
-          rootLabel: m.pagination,
-          prevTriggerLabel: m.previousPage,
-          nextTriggerLabel: m.nextPage,
-          itemLabel: ({ page: n }) => fill(m.goToPage, { page: n }),
-        }}
-      >
-        <ButtonGroup variant="ghost" size="sm" attached={false}>
-          <Pagination.PrevTrigger asChild>
-            <IconButton>
-              <LuChevronLeft />
-            </IconButton>
-          </Pagination.PrevTrigger>
-          <Pagination.Items
-            ellipsis={
-              <IconButton as="span" variant="ghost" hideBelow="md">
-                <LuEllipsis />
+      {manyPages &&
+        (stepped ? (
+          // A cursor steps: previous and next around where the list is, the same buttons as the numbered pager.
+          <HStack as="nav" aria-label={m.pagination}>
+            <ButtonGroup variant="ghost" size="sm" attached={false}>
+              <IconButton aria-label={m.previousPage} disabled={page <= 1} {...waiting} onClick={() => pagination.onPageChange(page - 1)}>
+                <LuChevronLeft />
               </IconButton>
-            }
-            render={(item) => (
-              <IconButton hideBelow="md" variant={{ base: "ghost", _selected: "outline" }}>
-                {item.value}
+              <Text textStyle="sm" px="2" fontVariantNumeric="tabular-nums" aria-live="polite">
+                {knownTotal ? fill(m.pageOf, { page, pages: pageCount }) : fill(m.pageNumber, { page })}
+              </Text>
+              <IconButton aria-label={m.nextPage} disabled={!pagination.hasNext} {...waiting} onClick={() => pagination.onPageChange(page + 1)}>
+                <LuChevronRight />
               </IconButton>
-            )}
-          />
-          <Text hideFrom="md" textStyle="sm" px="2" fontVariantNumeric="tabular-nums" aria-live="polite">
-            {fill(m.pageOf, { page, pages: pageCount })}
-          </Text>
-          <Pagination.NextTrigger asChild>
-            <IconButton>
-              <LuChevronRight />
-            </IconButton>
-          </Pagination.NextTrigger>
-        </ButtonGroup>
-      </Pagination.Root>
-      )}
+            </ButtonGroup>
+          </HStack>
+        ) : (
+          <Pagination.Root
+            count={total}
+            pageSize={pageSize}
+            page={page}
+            onPageChange={(e) => pagination.onPageChange(e.page)}
+            translations={{
+              rootLabel: m.pagination,
+              prevTriggerLabel: m.previousPage,
+              nextTriggerLabel: m.nextPage,
+              itemLabel: ({ page: n }) => fill(m.goToPage, { page: n }),
+            }}
+          >
+            <ButtonGroup variant="ghost" size="sm" attached={false}>
+              <Pagination.PrevTrigger asChild>
+                <IconButton {...waiting}>
+                  <LuChevronLeft />
+                </IconButton>
+              </Pagination.PrevTrigger>
+              <Pagination.Items
+                ellipsis={
+                  <IconButton as="span" variant="ghost" hideBelow="md">
+                    <LuEllipsis />
+                  </IconButton>
+                }
+                render={(item) => (
+                  <IconButton hideBelow="md" variant={{ base: "ghost", _selected: "outline" }} {...waiting}>
+                    {item.value}
+                  </IconButton>
+                )}
+              />
+              <Text hideFrom="md" textStyle="sm" px="2" fontVariantNumeric="tabular-nums" aria-live="polite">
+                {fill(m.pageOf, { page, pages: pageCount })}
+              </Text>
+              <Pagination.NextTrigger asChild>
+                <IconButton {...waiting}>
+                  <LuChevronRight />
+                </IconButton>
+              </Pagination.NextTrigger>
+            </ButtonGroup>
+          </Pagination.Root>
+        ))}
     </Flex>
   )
+
+  // An empty page of a cursor-paged list keeps its pager: its rows may have gone away meanwhile (the way
+  // back), or a server that filters as it pages sent an empty page with more after it (the way on).
+  if (rows.length === 0 && empty)
+    return stepped && pager ? (
+      <Box display="flex" flexDirection="column" gap="3" {...blockStyle}>
+        {empty}
+        {pager}
+      </Box>
+    ) : (
+      <Box {...blockStyle}>{empty}</Box>
+    )
 
   return (
     // A Box, not a Stack: the app's style props come last so they win (display, gap), and the CSS
@@ -566,7 +565,7 @@ export function DataTable<T>({
     <Box display="flex" flexDirection="column" gap="3" {...blockStyle}>
     {sortSelect}
     <Table.ScrollArea>
-      <Table.Root size="sm" display={{ base: "block", md: "table" }} aria-busy={cursor?.loading || undefined} {...tableProps}>
+      <Table.Root size="sm" display={{ base: "block", md: "table" }} aria-busy={pagination?.loading || undefined} {...tableProps}>
         {/* Header cells take the body cells' side padding (cellPx), so the checkboxes and column text line up; their vertical padding comes from the table's size. */}
         <Table.Header display={{ base: "none", md: "table-header-group" }}>
           <Table.Row>

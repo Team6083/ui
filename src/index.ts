@@ -84,7 +84,6 @@ export {
 export {
   DataTable,
   type DataColumn,
-  type DataCursorPagination,
   type DataPagination,
   type DataSort,
   type DataTableProps,

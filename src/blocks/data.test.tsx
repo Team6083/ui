@@ -5,7 +5,7 @@ import { useState } from "react"
 import { LuArrowDown, LuArrowUpDown } from "react-icons/lu"
 
 import { renderWithUi } from "../test-utils.js"
-import { DataTable, type DataColumn, type DataCursorPagination, type DataPagination, type DataSort } from "./data-table.js"
+import { DataTable, type DataColumn, type DataPagination, type DataSort } from "./data-table.js"
 import { FactList, FilterBar, GroupByMenu, SelectionBar, Totals } from "./data-parts.js"
 
 interface Item {
@@ -596,14 +596,15 @@ describe("DataTable pagination", () => {
 })
 
 describe("DataTable cursor pagination", () => {
-  const cursorPage = (over: Partial<DataCursorPagination> = {}): DataCursorPagination => ({ page: 1, hasNext: true, onPrevious: () => {}, onNext: () => {}, ...over })
+  // A cursor page: `hasNext` given, on the last page too.
+  const cursorPage = (over: Partial<DataPagination> = {}): DataPagination => ({ page: 1, pageSize: 10, hasNext: true, onPageChange: () => {}, ...over })
 
   it("shows the page as it came, with previous and next around the page number and no range", async () => {
     const user = userEvent.setup()
-    const onNext = vi.fn()
+    const onPageChange = vi.fn()
     const rows = [...many].reverse()
     renderWithUi(
-      <DataTable rows={rows} columns={sortableColumns} getRowId={(r) => r.id} sort={{ by: { key: "name", direction: "asc" }, onChange: () => {} }} pagination={cursorPage({ onNext })} />,
+      <DataTable rows={rows} columns={sortableColumns} getRowId={(r) => r.id} sort={{ by: { key: "name", direction: "asc" }, onChange: () => {} }} pagination={cursorPage({ onPageChange })} />,
     )
     // Not sliced and not sorted: the server sent this page in this order.
     expect(names()).toHaveLength(25)
@@ -611,19 +612,44 @@ describe("DataTable cursor pagination", () => {
     expect(screen.getByRole("navigation", { name: "Pages" })).toBeInTheDocument()
     expect(screen.getByText("Page 1")).toBeInTheDocument()
     expect(screen.queryByText(/\//)).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Page 2" })).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled()
     await user.click(screen.getByRole("button", { name: "Next page" }))
-    expect(onNext).toHaveBeenCalledOnce()
+    expect(onPageChange).toHaveBeenCalledExactlyOnceWith(2)
   })
 
-  it("goes back from a later page and stops at the last one", async () => {
+  it("steps back from a later page and stops at the last one, without holding the page to a count", async () => {
     const user = userEvent.setup()
-    const onPrevious = vi.fn()
-    renderWithUi(<DataTable rows={items} columns={columns} getRowId={(r) => r.id} pagination={cursorPage({ page: 3, hasNext: false, onPrevious })} />, { locale: "zh-TW" })
-    expect(screen.getByText("第 3 頁")).toBeInTheDocument()
+    const onPageChange = vi.fn()
+    renderWithUi(<DataTable rows={items} columns={columns} getRowId={(r) => r.id} pagination={cursorPage({ page: 7, hasNext: false, onPageChange })} />, { locale: "zh-TW" })
+    // Three rows on page 7 of a 10-row page size: a numbered pager would ask for page 1.
+    expect(screen.getByText("第 7 頁")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "下一頁" })).toBeDisabled()
     await user.click(screen.getByRole("button", { name: "上一頁" }))
-    expect(onPrevious).toHaveBeenCalledOnce()
+    expect(onPageChange).toHaveBeenCalledExactlyOnceWith(6)
+  })
+
+  it("shows the page count and the total when the server gives one, still without jumping", () => {
+    renderWithUi(<DataTable rows={many.slice(0, 10)} columns={columns} getRowId={(r) => r.id} pagination={cursorPage({ page: 2, count: 134 })} />)
+    expect(screen.getByText("2 / 14")).toBeInTheDocument()
+    expect(screen.getByText("134 rows")).toBeInTheDocument()
+    expect(screen.queryByText(/–/)).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Page 3" })).not.toBeInTheDocument()
+  })
+
+  it("offers the rows-per-page select, and starts again from the first page with it", async () => {
+    const user = userEvent.setup()
+    const calls: string[] = []
+    renderWithUi(
+      <DataTable
+        rows={many.slice(0, 10)}
+        columns={columns}
+        getRowId={(r) => r.id}
+        pagination={cursorPage({ page: 3, pageSizes: [10, 25], onPageSizeChange: (n) => calls.push(`size ${n}`), onPageChange: (p) => calls.push(`page ${p}`) })}
+      />,
+    )
+    await user.selectOptions(screen.getByRole("combobox", { name: "Rows per page" }), "25")
+    expect(calls).toEqual(["size 25", "page 1"])
   })
 
   it("waits while a page loads, and shows no pager for a single page", () => {
@@ -634,21 +660,48 @@ describe("DataTable cursor pagination", () => {
     expect(screen.getByRole("table")).toHaveAttribute("aria-busy", "true")
     rerender(<DataTable rows={items} columns={columns} getRowId={(r) => r.id} pagination={cursorPage({ page: 2 })} />)
     expect(screen.getByRole("table")).not.toHaveAttribute("aria-busy")
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeEnabled()
 
     renderWithUi(<DataTable rows={items} columns={columns} getRowId={(r) => r.id} pagination={cursorPage({ hasNext: false })} aria-label="Single" />)
     expect(screen.getAllByRole("navigation", { name: "Pages" })).toHaveLength(1)
   })
 
-  it("keeps the way back on an empty page after the first", async () => {
+  it("keeps the pager on an empty page: the way back from a later page, the way on from the first", async () => {
     const user = userEvent.setup()
-    const onPrevious = vi.fn()
-    renderWithUi(<DataTable rows={[]} columns={columns} getRowId={(r) => r.id} empty={<p>Nothing here</p>} pagination={cursorPage({ page: 2, hasNext: false, onPrevious })} />)
+    const onPageChange = vi.fn()
+    const { unmount } = renderWithUi(<DataTable rows={[]} columns={columns} getRowId={(r) => r.id} empty={<p>Nothing here</p>} pagination={cursorPage({ page: 2, hasNext: false, onPageChange })} />)
     expect(screen.getByText("Nothing here")).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Previous page" }))
-    expect(onPrevious).toHaveBeenCalledOnce()
+    expect(onPageChange).toHaveBeenLastCalledWith(1)
+    unmount()
 
+    // A server that filters as it pages can send an empty first page with more after it.
+    renderWithUi(<DataTable rows={[]} columns={columns} getRowId={(r) => r.id} empty={<p>None on this page</p>} pagination={cursorPage({ onPageChange })} />)
+    expect(screen.getByText("None on this page")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Next page" }))
+    expect(onPageChange).toHaveBeenLastCalledWith(2)
+  })
+
+  it("shows no pager on an empty, only page", () => {
     renderWithUi(<DataTable rows={[]} columns={columns} getRowId={(r) => r.id} empty={<p>None yet</p>} pagination={cursorPage({ hasNext: false })} />)
-    expect(screen.getAllByRole("navigation", { name: "Pages" })).toHaveLength(1)
+    expect(screen.getByText("None yet")).toBeInTheDocument()
+    expect(screen.queryByRole("navigation", { name: "Pages" })).not.toBeInTheDocument()
+  })
+
+  it("does not ask a cursor for the last page when its page holds fewer rows", () => {
+    const onPageChange = vi.fn()
+    renderWithUi(<DataTable rows={items} columns={columns} getRowId={(r) => r.id} pagination={cursorPage({ page: 4, pageSize: 2, onPageChange })} />)
+    expect(onPageChange).not.toHaveBeenCalled()
+  })
+})
+
+describe("DataTable numbered pagination while loading", () => {
+  it("lets the numbered pager wait while the server fetches a page", () => {
+    renderWithUi(<DataTable rows={many.slice(0, 10)} columns={columns} getRowId={(r) => r.id} pagination={{ page: 2, pageSize: 10, count: 134, loading: true, onPageChange: () => {} }} />)
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Page 3" })).toBeDisabled()
+    expect(screen.getByRole("table")).toHaveAttribute("aria-busy", "true")
   })
 })
 

@@ -243,16 +243,15 @@ const columns = [
   )
 }
 
-// A stand-in for an API that pages by cursor: it sorts, returns `{ items, nextCursor }` and never a total.
-// Each key sorts one way only: name A to Z, total highest first.
+// A stand-in for an API that pages by cursor: it sorts, takes a `limit`, returns `{ items, nextCursor }` and
+// never a total. Each key sorts one way only: name A to Z, total highest first.
 type ServerSort = "name" | "-total"
-const CURSOR_PAGE_SIZE = 4
 const totalOf = (item: Item) => item.quantity * item.unitPrice
 
-function listItems(sort: ServerSort, cursor: string | null) {
+function listItems(sort: ServerSort, cursor: string | null, limit: number) {
   const sorted = [...ITEMS].sort(sort === "name" ? (a, b) => a.name.localeCompare(b.name) : (a, b) => totalOf(b) - totalOf(a))
   const start = cursor ? Number(atob(cursor)) : 0
-  const end = start + CURSOR_PAGE_SIZE
+  const end = start + limit
   return { items: sorted.slice(start, end), nextCursor: end < sorted.length ? btoa(String(end)) : null }
 }
 
@@ -264,24 +263,32 @@ const CURSOR_COLUMNS: DataColumn<Item>[] = [
 
 function CursorPaged() {
   const [sort, setSort] = useState<ServerSort>("name")
-  // The cursor of each page after the first, in the order visited: Previous drops the last.
+  const [pageSize, setPageSize] = useState(4)
+  // The cursor of each page after the first, in the order visited; the page shown is the last one's.
   const [cursors, setCursors] = useState<string[]>([])
   const cursor = cursors.at(-1) ?? null
-  const request = `${sort} ${cursor}`
+  const request = `${sort} ${pageSize} ${cursor}`
   const [loaded, setLoaded] = useState<{ request: string; items: Item[]; nextCursor: string | null } | null>(null)
   const loading = loaded?.request !== request
 
   // A pretend round trip, so the pager shows its loading state; the last page stays on screen meanwhile.
   useEffect(() => {
-    const timer = setTimeout(() => setLoaded({ request, ...listItems(sort, cursor) }), 400)
+    const timer = setTimeout(() => setLoaded({ request, ...listItems(sort, cursor, pageSize) }), 400)
     return () => clearTimeout(timer)
-  }, [request, sort, cursor])
+  }, [request, sort, cursor, pageSize])
+
+  // Next adds the cursor the server gave for the page after this one; Previous, and page 1, go back to a kept one.
+  const goTo = (page: number) => {
+    const next = loaded?.nextCursor
+    if (page > cursors.length + 1 && next) setCursors([...cursors, next])
+    else setCursors(cursors.slice(0, page - 1))
+  }
 
   return (
     <Example
       title="DataTable paged by cursor"
       framed={false}
-      description="For an API that sorts and pages by cursor and gives no total. The rows show in the order they arrive (a manual sort), each column sorts only the way the server can (Item A to Z, Total highest first: a second click goes back to the default order), and the pager offers previous and next around the page number."
+      description="For an API that sorts and pages by cursor, takes a page size and gives no total. The rows show in the order they arrive (a manual sort), each column sorts only the way the server can (Item A to Z, Total highest first: a second click goes back to the default order), and the pager offers previous and next around the page number. Given a total as well, it would also show the page count and the number of rows."
       code={`
 const columns = [
   { key: "name", header: "Item", priority: "primary", sortDirections: ["asc"], cell: … },
@@ -296,10 +303,13 @@ const columns = [
   sort={{ by: tableSortOf(sort), onChange: (by) => { setSort(serverSortOf(by)); setCursors([]) }, manual: true }}
   pagination={{
     page: cursors.length + 1,
-    hasNext: data.nextCursor !== null,
+    pageSize,
+    hasNext: data.nextCursor !== null, // false on the last page, never left out
     loading: isFetching,
-    onPrevious: () => setCursors(cursors.slice(0, -1)),
-    onNext: () => setCursors([...cursors, data.nextCursor]),
+    // Next adds the cursor for the page after this one; Previous (and page 1) drop back to a kept one.
+    onPageChange: (page) => setCursors(page > cursors.length + 1 ? [...cursors, data.nextCursor] : cursors.slice(0, page - 1)),
+    onPageSizeChange: setPageSize, // page 1 follows, which clears the cursors
+    pageSizes: [4, 8],
   }}
 />
 `}
@@ -319,13 +329,12 @@ const columns = [
         }}
         pagination={{
           page: cursors.length + 1,
+          pageSize,
           hasNext: loaded?.nextCursor != null,
           loading,
-          onPrevious: () => setCursors((list) => list.slice(0, -1)),
-          onNext: () => {
-            const next = loaded?.nextCursor
-            if (next) setCursors((list) => [...list, next])
-          },
+          onPageChange: goTo,
+          onPageSizeChange: setPageSize,
+          pageSizes: [4, 8],
         }}
       />
     </Example>
