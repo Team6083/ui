@@ -2,6 +2,7 @@ import { Badge, HStack, Popover, Portal } from "@chakra-ui/react"
 import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { useState } from "react"
+import { LuArrowDown, LuArrowUpDown } from "react-icons/lu"
 
 import { renderWithUi } from "../test-utils.js"
 import { DataTable, type DataColumn, type DataCursorPagination, type DataPagination, type DataSort } from "./data-table.js"
@@ -478,6 +479,26 @@ describe("DataTable sorting", () => {
     expect(onChange).toHaveBeenLastCalledWith({ key: "vendor", direction: "desc" })
     expect(flip()).toBeInTheDocument()
   })
+
+  it("has no flip button on a phone when the sort is by a column not on show", () => {
+    renderWithUi(<DataTable rows={items} columns={serverColumns} getRowId={(r) => r.id} sort={{ by: { key: "param.gone", direction: "asc" }, onChange: () => {}, manual: true }} />)
+    expect(screen.getByRole("combobox", { name: "Sort by", hidden: true })).toHaveValue("")
+    expect(screen.queryByRole("button", { name: /Sort (de|a)scending/, hidden: true })).not.toBeInTheDocument()
+  })
+
+  it("shows an unsorted one-way column's only direction, faintly", () => {
+    const { container: arrows } = renderWithUi(
+      <>
+        <LuArrowDown opacity="0.4" />
+        <LuArrowUpDown opacity="0.4" />
+      </>,
+    )
+    const [down, both] = [...arrows.querySelectorAll("svg")].map((s) => s.outerHTML)
+    renderWithUi(<DataTable rows={items} columns={serverColumns} getRowId={(r) => r.id} sort={{ by: null, onChange: () => {}, manual: true }} />)
+    const arrow = (name: RegExp) => within(screen.getByRole("columnheader", { name })).getByRole("button").querySelector("svg")!.outerHTML
+    expect(arrow(/Qty/)).toBe(down)
+    expect(arrow(/Vendor/)).toBe(both)
+  })
 })
 
 const many: Item[] = Array.from({ length: 25 }, (_, i) => ({ id: `r${i + 1}`, name: `Row ${String(i + 1).padStart(2, "0")}`, vendor: "V", qty: i, ordered: false }))
@@ -606,9 +627,13 @@ describe("DataTable cursor pagination", () => {
   })
 
   it("waits while a page loads, and shows no pager for a single page", () => {
-    renderWithUi(<DataTable rows={items} columns={columns} getRowId={(r) => r.id} pagination={cursorPage({ page: 2, loading: true })} />)
+    const { rerender } = renderWithUi(<DataTable rows={items} columns={columns} getRowId={(r) => r.id} pagination={cursorPage({ page: 2, loading: true })} />)
     expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled()
     expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled()
+    // The page on screen stays while the next one loads; screen readers hear that it is updating.
+    expect(screen.getByRole("table")).toHaveAttribute("aria-busy", "true")
+    rerender(<DataTable rows={items} columns={columns} getRowId={(r) => r.id} pagination={cursorPage({ page: 2 })} />)
+    expect(screen.getByRole("table")).not.toHaveAttribute("aria-busy")
 
     renderWithUi(<DataTable rows={items} columns={columns} getRowId={(r) => r.id} pagination={cursorPage({ hasNext: false })} aria-label="Single" />)
     expect(screen.getAllByRole("navigation", { name: "Pages" })).toHaveLength(1)

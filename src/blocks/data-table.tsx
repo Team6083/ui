@@ -187,7 +187,9 @@ function groupRows<T>(rows: T[], groupBy?: (row: T) => string): [string, T[]][] 
   const groups = new Map<string, T[]>()
   for (const row of rows) {
     const key = groupBy(row)
-    groups.set(key, [...(groups.get(key) ?? []), row])
+    const list = groups.get(key)
+    if (list) list.push(row)
+    else groups.set(key, [row])
   }
   return [...groups]
 }
@@ -310,8 +312,11 @@ function CursorPager({ pagination }: { pagination: DataCursorPagination }) {
   )
 }
 
-function sortArrow(dir: "asc" | "desc" | null) {
-  return dir === "asc" ? <LuArrowUp /> : dir === "desc" ? <LuArrowDown /> : <LuArrowUpDown opacity="0.4" />
+// An unsorted header shows, faintly, where a click takes it: both ways, or the one way the column sorts.
+function sortArrow(dir: SortDirection | null, directions: readonly SortDirection[]) {
+  if (dir) return dir === "asc" ? <LuArrowUp /> : <LuArrowDown />
+  if (directions.length > 1) return <LuArrowUpDown opacity="0.4" />
+  return directions[0] === "asc" ? <LuArrowUp opacity="0.4" /> : <LuArrowDown opacity="0.4" />
 }
 
 // The select shows the default order when `by` names a column that cannot sort.
@@ -467,7 +472,7 @@ export function DataTable<T>({
         </NativeSelect.Field>
         <NativeSelect.Indicator />
       </NativeSelect.Root>
-      {sort.by && directionsOf(sortByColumn).length > 1 && (
+      {sort.by && sortByColumn && directionsOf(sortByColumn).length > 1 && (
         <IconButton
           size="sm"
           variant="outline"
@@ -561,7 +566,7 @@ export function DataTable<T>({
     <Box display="flex" flexDirection="column" gap="3" {...blockStyle}>
     {sortSelect}
     <Table.ScrollArea>
-      <Table.Root size="sm" display={{ base: "block", md: "table" }} {...tableProps}>
+      <Table.Root size="sm" display={{ base: "block", md: "table" }} aria-busy={cursor?.loading || undefined} {...tableProps}>
         {/* Header cells take the body cells' side padding (cellPx), so the checkboxes and column text line up; their vertical padding comes from the table's size. */}
         <Table.Header display={{ base: "none", md: "table-header-group" }}>
           <Table.Row>
@@ -597,9 +602,9 @@ export function DataTable<T>({
                       onClick={() => sort.onChange(nextSort(sort.by, c.key, directionsOf(c)))}
                     >
                       {/* A numeric heading ends where its numbers end, so its arrow goes before the text. */}
-                      {c.numeric && sortArrow(dir)}
+                      {c.numeric && sortArrow(dir, directionsOf(c))}
                       {c.header}
-                      {!c.numeric && sortArrow(dir)}
+                      {!c.numeric && sortArrow(dir, directionsOf(c))}
                     </Button>
                   ) : (
                     c.header
