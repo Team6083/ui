@@ -51,6 +51,8 @@ export interface UiMessages {
     nextPage: string
     /** {page} is the page number the button goes to. */
     goToPage: string
+    /** {page}: the page shown, in the pager of a list with no total. */
+    pageNumber: string
     rowsPerPage: string
     /** Read out in place of a table cell's `emptyCell`, e.g. "—". */
     noValue: string
@@ -119,6 +121,7 @@ export const uiMessages: Record<UiLocale, UiMessages> = {
       previousPage: "Previous page",
       nextPage: "Next page",
       goToPage: "Page {page}",
+      pageNumber: "Page {page}",
       rowsPerPage: "Rows per page",
       noValue: "No value",
     },
@@ -184,6 +187,7 @@ export const uiMessages: Record<UiLocale, UiMessages> = {
       previousPage: "上一頁",
       nextPage: "下一頁",
       goToPage: "第 {page} 頁",
+      pageNumber: "第 {page} 頁",
       rowsPerPage: "每頁列數",
       noValue: "無資料",
     },

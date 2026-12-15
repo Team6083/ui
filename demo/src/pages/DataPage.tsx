@@ -1,6 +1,6 @@
 import { Badge, Button, createListCollection, HStack, Link, Portal, Select, Stack, Text } from "@chakra-ui/react"
 import { DataTable, EmptyState, FactList, FilterBar, MemberAvatar, TitleBar, SelectionBar, toaster, Totals, type DataColumn, type DataSort } from "@team6083/ui"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { LuCheck, LuEye, LuSearchX, LuShoppingCart, LuX } from "react-icons/lu"
 
 import { formatMoney, ITEMS, STATUS_COLOR, STATUS_LABEL, type Item, type ItemStatus } from "../data"
@@ -188,6 +188,8 @@ const columns = [
         </Stack>
       </Example>
 
+      <CursorPaged />
+
       <Example
         title="Totals"
         description="Amounts that add up, right-aligned under a list; the emphasized line is what gets paid. Pick rows above to change it."
@@ -238,5 +240,94 @@ const columns = [
         />
       </Example>
     </>
+  )
+}
+
+// A stand-in for an API that pages by cursor: it sorts, returns `{ items, nextCursor }` and never a total.
+// Each key sorts one way only: name A to Z, total highest first.
+type ServerSort = "name" | "-total"
+const CURSOR_PAGE_SIZE = 4
+const totalOf = (item: Item) => item.quantity * item.unitPrice
+
+function listItems(sort: ServerSort, cursor: string | null) {
+  const sorted = [...ITEMS].sort(sort === "name" ? (a, b) => a.name.localeCompare(b.name) : (a, b) => totalOf(b) - totalOf(a))
+  const start = cursor ? Number(atob(cursor)) : 0
+  const end = start + CURSOR_PAGE_SIZE
+  return { items: sorted.slice(start, end), nextCursor: end < sorted.length ? btoa(String(end)) : null }
+}
+
+const CURSOR_COLUMNS: DataColumn<Item>[] = [
+  { key: "name", header: "Item", priority: "primary", sortDirections: ["asc"], cell: (item) => <Link href={itemUrl(item)}>{item.name}</Link> },
+  { key: "vendor", header: "Vendor", priority: "secondary", cell: (item) => item.vendor },
+  { key: "total", header: "Total", numeric: true, sortDirections: ["desc"], cell: (item) => formatMoney(totalOf(item)) },
+]
+
+function CursorPaged() {
+  const [sort, setSort] = useState<ServerSort>("name")
+  // The cursor of each page after the first, in the order visited: Previous drops the last.
+  const [cursors, setCursors] = useState<string[]>([])
+  const cursor = cursors.at(-1) ?? null
+  const request = `${sort} ${cursor}`
+  const [loaded, setLoaded] = useState<{ request: string; items: Item[]; nextCursor: string | null } | null>(null)
+  const loading = loaded?.request !== request
+
+  // A pretend round trip, so the pager shows its loading state; the last page stays on screen meanwhile.
+  useEffect(() => {
+    const timer = setTimeout(() => setLoaded({ request, ...listItems(sort, cursor) }), 400)
+    return () => clearTimeout(timer)
+  }, [request, sort, cursor])
+
+  return (
+    <Example
+      title="DataTable paged by cursor"
+      framed={false}
+      description="For an API that sorts and pages by cursor and gives no total. The rows show in the order they arrive (a manual sort), each column sorts only the way the server can (Item A to Z, Total highest first: a second click goes back to the default order), and the pager offers previous and next around the page number."
+      code={`
+const columns = [
+  { key: "name", header: "Item", priority: "primary", sortDirections: ["asc"], cell: … },
+  { key: "total", header: "Total", numeric: true, sortDirections: ["desc"], cell: … },
+]
+
+// cursors: the cursor of each page after the first; the request uses the last one.
+<DataTable
+  rows={data.items}
+  columns={columns}
+  getRowId={(item) => item.id}
+  sort={{ by: tableSortOf(sort), onChange: (by) => { setSort(serverSortOf(by)); setCursors([]) }, manual: true }}
+  pagination={{
+    page: cursors.length + 1,
+    hasNext: data.nextCursor !== null,
+    loading: isFetching,
+    onPrevious: () => setCursors(cursors.slice(0, -1)),
+    onNext: () => setCursors([...cursors, data.nextCursor]),
+  }}
+/>
+`}
+    >
+      <DataTable
+        rows={loaded?.items ?? []}
+        columns={CURSOR_COLUMNS}
+        getRowId={(item) => item.id}
+        aria-label="Items, paged by cursor"
+        sort={{
+          by: sort === "-total" ? { key: "total", direction: "desc" } : { key: "name", direction: "asc" },
+          onChange: (by) => {
+            setSort(by?.key === "total" ? "-total" : "name")
+            setCursors([])
+          },
+          manual: true,
+        }}
+        pagination={{
+          page: cursors.length + 1,
+          hasNext: loaded?.nextCursor != null,
+          loading,
+          onPrevious: () => setCursors((list) => list.slice(0, -1)),
+          onNext: () => {
+            const next = loaded?.nextCursor
+            if (next) setCursors((list) => [...list, next])
+          },
+        }}
+      />
+    </Example>
   )
 }

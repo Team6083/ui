@@ -11,6 +11,12 @@ export type SortDirection = "asc" | "desc"
 export interface DataSort {
   by: { key: string; direction: SortDirection } | null
   onChange: (by: { key: string; direction: SortDirection } | null) => void
+  /**
+   * The app (usually its server) sorts: `rows` arrive in the order `by` names
+   * and the table shows them as they are. Implied when the server pages
+   * (`pagination.count` or `pagination.hasNext`).
+   */
+  manual?: boolean
 }
 
 export interface DataPagination {
@@ -24,6 +30,22 @@ export interface DataPagination {
   pageSizes?: number[]
   /** Total rows when the server pages (`rows` is then the current page); leave out to page `rows` in the browser. */
   count?: number
+}
+
+/**
+ * Paging for a server that pages by cursor and gives no total: `rows` is the
+ * current page, already sorted, and the pager offers only the previous and the
+ * next page. The app keeps the cursors of the pages visited.
+ */
+export interface DataCursorPagination {
+  /** 1-based number of the page shown. */
+  page: number
+  /** Whether the server gave a cursor for a page after this one. */
+  hasNext: boolean
+  onPrevious: () => void
+  onNext: () => void
+  /** A page is being fetched: both buttons wait for it. */
+  loading?: boolean
 }
 
 export interface DataColumn<T> {
@@ -46,6 +68,14 @@ export interface DataColumn<T> {
    * are compared by. `null` sorts last in either direction.
    */
   sortValue?: (row: T) => string | number | Date | null
+  /**
+   * The directions the column sorts in, in the order a header click goes
+   * through them before going off; defaults to `["asc", "desc"]`. Give one
+   * direction when the server sorts this key only one way, e.g. `["desc"]`
+   * for newest first. With a manual `sort` it also makes the header a sort
+   * button without a `sortValue`.
+   */
+  sortDirections?: readonly SortDirection[]
   /** Amounts, quantities, prices: right-aligned with tabular figures. */
   numeric?: boolean
   /**
@@ -80,14 +110,20 @@ export interface DataTableProps<T> extends Omit<TableRootProps, "children" | "ro
   /** Checkboxes for picking rows; act on the pick with a SelectionBar. */
   selection?: DataTableSelection<T>
   /**
-   * Controlled sorting for the columns with a `sortValue`: a header click goes
-   * ascending, descending, then off. On a phone, where cards have no headers,
-   * the table shows a sort select instead. Not applied when `pagination.count`
-   * is set: the server sorts and `rows` arrive in order.
+   * Controlled sorting for the columns with a `sortValue` (or, when `manual`,
+   * with `sortDirections`): a header click goes through the column's
+   * directions (ascending, descending), then off. On a phone, where cards have
+   * no headers, the table shows a sort select instead. Not applied when
+   * `manual` or when the server pages: `rows` then arrive in order.
    */
   sort?: DataSort
-  /** Splits the rows into pages, under the table. Picks persist across pages; the header checkbox picks the current page. */
-  pagination?: DataPagination
+  /**
+   * Splits the rows into pages, under the table. Picks persist across pages;
+   * the header checkbox picks the current page. When the server pages by
+   * cursor and has no total, pass `hasNext` and `onPrevious`/`onNext` instead
+   * (`DataCursorPagination`).
+   */
+  pagination?: DataPagination | DataCursorPagination
   /** A row's actions, folded into one ⋯ menu at the end of the row. */
   rowActions?: (row: T) => RowAction[]
   /**
@@ -130,10 +166,21 @@ function compareValues(a: SortValue, b: SortValue, collator: Intl.Collator, sign
   return order * sign
 }
 
-function nextSort(by: DataSort["by"], key: string): DataSort["by"] {
-  if (by?.key !== key) return { key, direction: "asc" }
-  return by.direction === "asc" ? { key, direction: "desc" } : null
+const bothDirections: readonly SortDirection[] = ["asc", "desc"]
+
+function directionsOf<T>(c: DataColumn<T> | undefined): readonly SortDirection[] {
+  const own = c?.sortDirections?.filter((d, i, all) => all.indexOf(d) === i)
+  return own && own.length > 0 ? own : bothDirections
 }
+
+// A header click: the column's first direction, then each next one, then off.
+function nextSort(by: DataSort["by"], key: string, directions: readonly SortDirection[]): DataSort["by"] {
+  if (by?.key !== key) return { key, direction: directions[0]! }
+  const next = directions[directions.indexOf(by.direction) + 1]
+  return next ? { key, direction: next } : null
+}
+
+const isCursor = (p: DataPagination | DataCursorPagination | undefined): p is DataCursorPagination => p !== undefined && "hasNext" in p
 
 function groupRows<T>(rows: T[], groupBy?: (row: T) => string): [string, T[]][] {
   if (!groupBy) return [["", rows]]
@@ -239,6 +286,30 @@ function isRowOwnClick(e: MouseEvent<HTMLTableRowElement>, overlayOpenAtPress: b
 
 const hasValue = (v: ReactNode) => v !== null && v !== undefined && v !== false && v !== ""
 
+const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? ""))
+
+// The pager of a cursor-paged list: previous and next around the page number, the same buttons as
+// the numbered pager. With no total there is no range to show and no page to jump to.
+function CursorPager({ pagination }: { pagination: DataCursorPagination }) {
+  const m = useUiMessages().data
+  const { page, hasNext, loading, onPrevious, onNext } = pagination
+  return (
+    <Flex as="nav" aria-label={m.pagination} justify="end">
+      <ButtonGroup variant="ghost" size="sm" attached={false}>
+        <IconButton aria-label={m.previousPage} disabled={page <= 1 || loading} onClick={onPrevious}>
+          <LuChevronLeft />
+        </IconButton>
+        <Text textStyle="sm" px="2" fontVariantNumeric="tabular-nums" aria-live="polite">
+          {fill(m.pageNumber, { page })}
+        </Text>
+        <IconButton aria-label={m.nextPage} disabled={!hasNext || loading} onClick={onNext}>
+          <LuChevronRight />
+        </IconButton>
+      </ButtonGroup>
+    </Flex>
+  )
+}
+
 function sortArrow(dir: "asc" | "desc" | null) {
   return dir === "asc" ? <LuArrowUp /> : dir === "desc" ? <LuArrowDown /> : <LuArrowUpDown opacity="0.4" />
 }
@@ -274,9 +345,16 @@ export function DataTable<T>({
   // Style props (margins, width…) go on the whole block; the rest (size, variant, aria-label…) on the table.
   const [blockStyle, tableProps] = useChakraContext().splitCssProps(rest)
 
+  const cursor = isCursor(pagination) ? pagination : undefined
+  const paged = isCursor(pagination) ? undefined : pagination
+  // When the server pages it also sorts: the table keeps `rows` in the order they came.
+  const manualSort = sort?.manual === true || cursor !== undefined || paged?.count !== undefined
+  // Sorting in the browser needs a value to compare; a manual sort only needs to know the column sorts.
+  const canSort = (c: DataColumn<T>) => c.sortValue !== undefined || (manualSort && c.sortDirections !== undefined)
+
   // Sort, then page, then group. With groupBy the groups keep their first-seen
   // order and rows sort within each, so the page still slices what the sort shows.
-  const sortColumn = sort?.by && pagination?.count === undefined ? columns.find((c) => c.key === sort.by!.key && c.sortValue) : undefined
+  const sortColumn = sort?.by && !manualSort ? columns.find((c) => c.key === sort.by!.key && c.sortValue) : undefined
   const sorted = (() => {
     const active = sortColumn?.sortValue && sort?.by
     // Groups keep their first-seen order whether or not a sort is active, so a page never repeats a group.
@@ -291,18 +369,19 @@ export function DataTable<T>({
   // A group's label sees the whole group, even when its rows span pages (in server paging, only the rows it was given).
   const fullGroups = new Map(groupBy ? groupRows(sorted, groupBy) : [])
 
-  const total = pagination ? (pagination.count ?? sorted.length) : sorted.length
-  const pageSize = Math.max(1, pagination?.pageSize ?? 1)
+  // A cursor-paged list is always the current page as it came: nothing to slice and no page count.
+  const total = paged ? (paged.count ?? sorted.length) : sorted.length
+  const pageSize = Math.max(1, paged?.pageSize ?? 1)
   const pageCount = Math.max(1, Math.ceil(total / pageSize))
-  const page = pagination ? Math.min(Math.max(1, pagination.page), pageCount) : 1
-  const pageRows = pagination && pagination.count === undefined ? sorted.slice((page - 1) * pageSize, page * pageSize) : sorted
+  const page = paged ? Math.min(Math.max(1, paged.page), pageCount) : 1
+  const pageRows = paged && paged.count === undefined ? sorted.slice((page - 1) * pageSize, page * pageSize) : sorted
 
   // A list that shrank below the current page asks the app for the last page once, not on every render.
-  const paginationRef = useRef(pagination)
+  const paginationRef = useRef(paged)
   useEffect(() => {
-    paginationRef.current = pagination
+    paginationRef.current = paged
   })
-  const requestedPage = pagination?.page
+  const requestedPage = paged?.page
   const loaded = total > 0 // an empty total is usually rows still loading; keep the requested page until they arrive
   useEffect(() => {
     if (loaded && requestedPage !== undefined && requestedPage > pageCount) paginationRef.current?.onPageChange(pageCount)
@@ -321,7 +400,16 @@ export function DataTable<T>({
     return () => window.removeEventListener("pointerdown", onPress, true)
   }, [rowsClickable])
 
-  if (rows.length === 0 && empty) return <Box {...blockStyle}>{empty}</Box>
+  // An empty page after the first (its rows went away meanwhile) keeps the way back.
+  if (rows.length === 0 && empty)
+    return cursor && cursor.page > 1 ? (
+      <Box display="flex" flexDirection="column" gap="3" {...blockStyle}>
+        {empty}
+        <CursorPager pagination={cursor} />
+      </Box>
+    ) : (
+      <Box {...blockStyle}>{empty}</Box>
+    )
 
   const selected = new Set(selection?.selected ?? [])
   const selectable = selection ? pageRows.filter((r) => selection.canSelect?.(r) ?? true) : []
@@ -340,7 +428,7 @@ export function DataTable<T>({
   }
   // A group heading spans every column but the checkbox column, which has its own cell in that row.
   const groupSpan = columns.length + (rowActions ? 1 : 0)
-  const sortable = sort ? columns.filter((c) => c.sortValue) : []
+  const sortable = sort ? columns.filter(canSort) : []
   const columnText = (c: DataColumn<T>) => c.label ?? (typeof c.header === "string" ? c.header : c.key)
   const hideSecondary = (c: DataColumn<T>) => (c.priority === "secondary" ? { hideBelow: "lg" as const } : {})
 
@@ -354,6 +442,8 @@ export function DataTable<T>({
   )
 
   const sortByValue = sort?.by?.key ?? ""
+  // The direction button flips between the column's two directions; a column sorted one way only has none.
+  const sortByColumn = sortable.find((c) => c.key === sortByValue)
   const sortSelect = sortable.length > 0 && sort && (
     <HStack hideFrom="md" gap="2">
       <NativeSelect.Root size="sm" flex="1">
@@ -362,7 +452,10 @@ export function DataTable<T>({
           value={sortSelectValue(sortByValue, sortable)}
           onChange={(e) => {
             const key = e.currentTarget.value
-            sort.onChange(key ? { key, direction: sort.by?.direction ?? "asc" } : null)
+            // The new column keeps the current direction when it sorts that way, else takes its first.
+            const directions = directionsOf(sortable.find((c) => c.key === key))
+            const direction = sort.by && directions.includes(sort.by.direction) ? sort.by.direction : directions[0]!
+            sort.onChange(key ? { key, direction } : null)
           }}
         >
           <option value="">{m.defaultOrder}</option>
@@ -374,7 +467,7 @@ export function DataTable<T>({
         </NativeSelect.Field>
         <NativeSelect.Indicator />
       </NativeSelect.Root>
-      {sort.by && (
+      {sort.by && directionsOf(sortByColumn).length > 1 && (
         <IconButton
           size="sm"
           variant="outline"
@@ -387,23 +480,24 @@ export function DataTable<T>({
     </HStack>
   )
 
-  const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? ""))
-  const sizes = pagination ? [...new Set([...(pagination.pageSizes ?? [10, 25, 50]), pageSize])].sort((x, y) => x - y) : []
+  const sizes = paged ? [...new Set([...(paged.pageSizes ?? [10, 25, 50]), pageSize])].sort((x, y) => x - y) : []
   // The size select stays while some size would split the list, so a big pick can be undone.
-  const pager = pagination && (total > pageSize || (pagination.onPageSizeChange && total > sizes[0]!)) && (
+  const pager = cursor ? (
+    (cursor.page > 1 || cursor.hasNext) && <CursorPager pagination={cursor} />
+  ) : paged && (total > pageSize || (paged.onPageSizeChange && total > sizes[0]!)) && (
     <Flex gap="3" align="center" justify="space-between" wrap="wrap">
       <HStack gap="3">
         <Text textStyle="sm" color="fg.muted" fontVariantNumeric="tabular-nums">
           {fill(m.range, { from: (page - 1) * pageSize + 1, to: Math.min(page * pageSize, total), total })}
         </Text>
-        {pagination.onPageSizeChange && (
+        {paged.onPageSizeChange && (
           <NativeSelect.Root size="xs" w="auto">
             <NativeSelect.Field
               aria-label={m.rowsPerPage}
               value={pageSize}
               onChange={(e) => {
-                pagination.onPageSizeChange!(Number(e.currentTarget.value))
-                pagination.onPageChange(1)
+                paged.onPageSizeChange!(Number(e.currentTarget.value))
+                paged.onPageChange(1)
               }}
             >
               {sizes.map((n) => (
@@ -421,7 +515,7 @@ export function DataTable<T>({
         count={total}
         pageSize={pageSize}
         page={page}
-        onPageChange={(e) => pagination.onPageChange(e.page)}
+        onPageChange={(e) => paged.onPageChange(e.page)}
         translations={{
           rootLabel: m.pagination,
           prevTriggerLabel: m.previousPage,
@@ -487,10 +581,10 @@ export function DataTable<T>({
                   whiteSpace="nowrap"
                   color="fg.muted"
                   fontWeight="medium"
-                  aria-sort={sort && c.sortValue ? (dir === "asc" ? "ascending" : dir === "desc" ? "descending" : "none") : undefined}
+                  aria-sort={sort && canSort(c) ? (dir === "asc" ? "ascending" : dir === "desc" ? "descending" : "none") : undefined}
                   {...hideSecondary(c)}
                 >
-                  {sort && c.sortValue ? (
+                  {sort && canSort(c) ? (
                     <Button
                       variant="plain"
                       size="sm"
@@ -500,7 +594,7 @@ export function DataTable<T>({
                       fontWeight="inherit"
                       color={dir ? "fg" : "inherit"}
                       _hover={{ color: "fg" }}
-                      onClick={() => sort.onChange(nextSort(sort.by, c.key))}
+                      onClick={() => sort.onChange(nextSort(sort.by, c.key, directionsOf(c)))}
                     >
                       {/* A numeric heading ends where its numbers end, so its arrow goes before the text. */}
                       {c.numeric && sortArrow(dir)}

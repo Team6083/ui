@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event"
 import { useState } from "react"
 
 import { renderWithUi } from "../test-utils.js"
-import { DataTable, type DataColumn, type DataPagination, type DataSort } from "./data-table.js"
+import { DataTable, type DataColumn, type DataCursorPagination, type DataPagination, type DataSort } from "./data-table.js"
 import { FactList, FilterBar, GroupByMenu, SelectionBar, Totals } from "./data-parts.js"
 
 interface Item {
@@ -418,6 +418,66 @@ describe("DataTable sorting", () => {
     await user.selectOptions(screen.getByRole("combobox", { name: "排序", hidden: true }), "qty")
     expect(onChange).toHaveBeenLastCalledWith({ key: "qty", direction: "asc" })
   })
+
+  // A server that sorts each key one way: name A to Z, qty high to low; vendor sorts both ways with no sortValue.
+  const serverColumns: DataColumn<Item>[] = [
+    { ...columns[0]!, sortDirections: ["asc"] },
+    { ...columns[1]!, sortDirections: ["asc", "desc"] },
+    { ...columns[2]!, sortDirections: ["desc"] },
+  ]
+
+  function ServerSorted({ onChange }: { onChange?: (by: DataSort["by"]) => void }) {
+    const [by, setBy] = useState<DataSort["by"]>({ key: "name", direction: "asc" })
+    const change = (next: DataSort["by"]) => (onChange?.(next), setBy(next))
+    // The rows come as the server sent them, whatever `by` says.
+    return <DataTable rows={[items[2]!, items[0]!, items[1]!]} columns={serverColumns} getRowId={(r) => r.id} sort={{ by, onChange: change, manual: true }} />
+  }
+
+  it("shows the rows in the order they came when the sort is manual", async () => {
+    const user = userEvent.setup()
+    renderWithUi(<ServerSorted />)
+    expect(screen.getByRole("columnheader", { name: /Name/ })).toHaveAttribute("aria-sort", "ascending")
+    expect(names()).toEqual(["USB cable", "Resistor kit", "Servo"])
+    // A column with sortDirections and no sortValue sorts when the sort is manual.
+    await user.click(within(screen.getByRole("columnheader", { name: /Vendor/ })).getByRole("button"))
+    expect(screen.getByRole("columnheader", { name: /Vendor/ })).toHaveAttribute("aria-sort", "ascending")
+    expect(names()).toEqual(["USB cable", "Resistor kit", "Servo"])
+  })
+
+  it("goes through only the column's own directions", async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    renderWithUi(<ServerSorted onChange={onChange} />)
+    const click = (name: RegExp) => user.click(within(screen.getByRole("columnheader", { name })).getByRole("button"))
+    await click(/Qty/)
+    expect(onChange).toHaveBeenLastCalledWith({ key: "qty", direction: "desc" })
+    await click(/Qty/)
+    expect(onChange).toHaveBeenLastCalledWith(null)
+    await click(/Name/)
+    expect(onChange).toHaveBeenLastCalledWith({ key: "name", direction: "asc" })
+    await click(/Name/)
+    expect(onChange).toHaveBeenLastCalledWith(null)
+  })
+
+  it("does not make a header sortable from sortDirections alone when the table sorts", () => {
+    renderWithUi(<DataTable rows={items} columns={serverColumns} getRowId={(r) => r.id} sort={{ by: null, onChange: () => {} }} />)
+    expect(within(screen.getByRole("columnheader", { name: /Vendor/ })).queryByRole("button")).not.toBeInTheDocument()
+  })
+
+  it("keeps the phone sort select to the column's directions", async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    renderWithUi(<ServerSorted onChange={onChange} />)
+    const flip = () => screen.queryByRole("button", { name: /Sort (de|a)scending/, hidden: true })
+    // Name sorts one way only: no button to flip it.
+    expect(flip()).not.toBeInTheDocument()
+    await user.selectOptions(screen.getByRole("combobox", { name: "Sort by", hidden: true }), "qty")
+    expect(onChange).toHaveBeenLastCalledWith({ key: "qty", direction: "desc" })
+    await user.selectOptions(screen.getByRole("combobox", { name: "Sort by", hidden: true }), "vendor")
+    // Vendor sorts both ways, so it keeps the descending order picked before.
+    expect(onChange).toHaveBeenLastCalledWith({ key: "vendor", direction: "desc" })
+    expect(flip()).toBeInTheDocument()
+  })
 })
 
 const many: Item[] = Array.from({ length: 25 }, (_, i) => ({ id: `r${i + 1}`, name: `Row ${String(i + 1).padStart(2, "0")}`, vendor: "V", qty: i, ordered: false }))
@@ -511,6 +571,59 @@ describe("DataTable pagination", () => {
     expect(onPage).not.toHaveBeenCalled()
     rerender(<Paged initial={3} data={many.slice(0, 12)} onPage={onPage} />)
     expect(onPage).toHaveBeenCalledExactlyOnceWith(2)
+  })
+})
+
+describe("DataTable cursor pagination", () => {
+  const cursorPage = (over: Partial<DataCursorPagination> = {}): DataCursorPagination => ({ page: 1, hasNext: true, onPrevious: () => {}, onNext: () => {}, ...over })
+
+  it("shows the page as it came, with previous and next around the page number and no range", async () => {
+    const user = userEvent.setup()
+    const onNext = vi.fn()
+    const rows = [...many].reverse()
+    renderWithUi(
+      <DataTable rows={rows} columns={sortableColumns} getRowId={(r) => r.id} sort={{ by: { key: "name", direction: "asc" }, onChange: () => {} }} pagination={cursorPage({ onNext })} />,
+    )
+    // Not sliced and not sorted: the server sent this page in this order.
+    expect(names()).toHaveLength(25)
+    expect(names()[0]).toBe("Row 25")
+    expect(screen.getByRole("navigation", { name: "Pages" })).toBeInTheDocument()
+    expect(screen.getByText("Page 1")).toBeInTheDocument()
+    expect(screen.queryByText(/\//)).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled()
+    await user.click(screen.getByRole("button", { name: "Next page" }))
+    expect(onNext).toHaveBeenCalledOnce()
+  })
+
+  it("goes back from a later page and stops at the last one", async () => {
+    const user = userEvent.setup()
+    const onPrevious = vi.fn()
+    renderWithUi(<DataTable rows={items} columns={columns} getRowId={(r) => r.id} pagination={cursorPage({ page: 3, hasNext: false, onPrevious })} />, { locale: "zh-TW" })
+    expect(screen.getByText("第 3 頁")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "下一頁" })).toBeDisabled()
+    await user.click(screen.getByRole("button", { name: "上一頁" }))
+    expect(onPrevious).toHaveBeenCalledOnce()
+  })
+
+  it("waits while a page loads, and shows no pager for a single page", () => {
+    renderWithUi(<DataTable rows={items} columns={columns} getRowId={(r) => r.id} pagination={cursorPage({ page: 2, loading: true })} />)
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled()
+
+    renderWithUi(<DataTable rows={items} columns={columns} getRowId={(r) => r.id} pagination={cursorPage({ hasNext: false })} aria-label="Single" />)
+    expect(screen.getAllByRole("navigation", { name: "Pages" })).toHaveLength(1)
+  })
+
+  it("keeps the way back on an empty page after the first", async () => {
+    const user = userEvent.setup()
+    const onPrevious = vi.fn()
+    renderWithUi(<DataTable rows={[]} columns={columns} getRowId={(r) => r.id} empty={<p>Nothing here</p>} pagination={cursorPage({ page: 2, hasNext: false, onPrevious })} />)
+    expect(screen.getByText("Nothing here")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Previous page" }))
+    expect(onPrevious).toHaveBeenCalledOnce()
+
+    renderWithUi(<DataTable rows={[]} columns={columns} getRowId={(r) => r.id} empty={<p>None yet</p>} pagination={cursorPage({ hasNext: false })} />)
+    expect(screen.getAllByRole("navigation", { name: "Pages" })).toHaveLength(1)
   })
 })
 
