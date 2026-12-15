@@ -13,12 +13,14 @@ manual sort, `sortDirections` alone makes a header sortable, without a
 `pagination` takes `hasNext` for a server that pages by cursor: the pager then
 offers previous and next around the page number, calling `onPageChange` with
 the page before or after, and the rows-per-page select works as before. With
-`count` too it also shows the page count and the number of rows; without one
-the page is not held to a page count. `pagination.loading` makes the pager's
-buttons wait and marks the table `aria-busy`, with or without a cursor. A
-cursor-paged table with no rows keeps its pager beside `empty`, so an empty
-page with more after it, or an emptied later page, still leads on or back.
-Tables that pass none of these look and behave as before.
+`count` too it also shows the page count and the number of rows; either way
+the page is taken as given, never held to a page count. In development the
+table warns when `hasNext` goes from a boolean to `undefined`, which turns a
+cursor-paged table into a numbered one for a render. `pagination.loading`
+makes the pager's buttons wait and marks the table `aria-busy`, with or
+without a cursor. A cursor-paged table with no rows keeps its pager beside
+`empty`, so an empty page with more after it, or an emptied later page, still
+leads on or back. Tables that pass none of these look and behave as before.
 
 An unsorted header of a column that sorts one way shows that direction's
 arrow, faint, instead of both. On a phone, the button that flips the sort

@@ -632,7 +632,7 @@ describe("DataTable cursor pagination", () => {
   it("shows the page count and the total when the server gives one, still without jumping", () => {
     renderWithUi(<DataTable rows={many.slice(0, 10)} columns={columns} getRowId={(r) => r.id} pagination={cursorPage({ page: 2, count: 134 })} />)
     expect(screen.getByText("2 / 14")).toBeInTheDocument()
-    expect(screen.getByText("134 rows")).toBeInTheDocument()
+    expect(screen.getByText("134 in all")).toBeInTheDocument()
     expect(screen.queryByText(/–/)).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Page 3" })).not.toBeInTheDocument()
   })
@@ -692,6 +692,38 @@ describe("DataTable cursor pagination", () => {
     const onPageChange = vi.fn()
     renderWithUi(<DataTable rows={items} columns={columns} getRowId={(r) => r.id} pagination={cursorPage({ page: 4, pageSize: 2, onPageChange })} />)
     expect(onPageChange).not.toHaveBeenCalled()
+  })
+
+  it("keeps a cursor's page when the total shrinks under it, so Previous goes back one page", async () => {
+    const user = userEvent.setup()
+    const onPageChange = vi.fn()
+    // On page 14 of 134 rows, 5 are deleted: 129 rows make 13 pages, but this is still the 14th.
+    renderWithUi(<DataTable rows={many.slice(0, 4)} columns={columns} getRowId={(r) => r.id} pagination={cursorPage({ page: 14, count: 129, hasNext: false, onPageChange })} />)
+    expect(screen.getByText("14 / 14")).toBeInTheDocument()
+    expect(onPageChange).not.toHaveBeenCalled()
+    await user.click(screen.getByRole("button", { name: "Previous page" }))
+    expect(onPageChange).toHaveBeenCalledExactlyOnceWith(13)
+  })
+
+  it("warns once, in development, when hasNext goes from a boolean to undefined", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      const table = (hasNext: boolean | undefined) => <DataTable rows={items} columns={columns} getRowId={(r) => r.id} pagination={{ page: 1, pageSize: 10, hasNext, onPageChange: () => {} }} />
+      // Numbered from the start: nothing to warn about.
+      const { rerender, unmount } = renderWithUi(table(undefined))
+      rerender(table(undefined))
+      expect(warn).not.toHaveBeenCalled()
+      unmount()
+
+      const cursor = renderWithUi(table(true))
+      cursor.rerender(table(undefined))
+      cursor.rerender(table(false))
+      cursor.rerender(table(undefined))
+      expect(warn).toHaveBeenCalledOnce()
+      expect(warn.mock.calls[0]![0]).toMatch(/hasNext went from a boolean to undefined/)
+    } finally {
+      warn.mockRestore()
+    }
   })
 })
 

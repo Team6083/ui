@@ -124,7 +124,7 @@ export const uiMessages: Record<UiLocale, UiMessages> = {
       nextPage: "Next page",
       goToPage: "Page {page}",
       pageNumber: "Page {page}",
-      rowCount: "{total} rows",
+      rowCount: "{total} in all",
       rowsPerPage: "Rows per page",
       noValue: "No value",
     },

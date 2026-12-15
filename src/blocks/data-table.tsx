@@ -35,9 +35,16 @@ export interface DataPagination {
    * after this one. `rows` is then the current page, and the pager offers the
    * previous and the next page, calling `onPageChange(page - 1)` or
    * `onPageChange(page + 1)`; the app keeps the cursor of each page it has
-   * visited. Pass a boolean on every page, `false` on the last: left out, the
-   * pages are numbered. With `count` too, the pager also shows the page count
-   * and the total, still without jumping to a page.
+   * visited. With `count` too, the pager also shows the page count and the
+   * total, still without jumping to a page.
+   *
+   * Pass a boolean on every page and while a page loads, `false` on the last:
+   * left out, the pages are numbered, and the table pages and sorts `rows` in
+   * the browser and may call `onPageChange` with its last page, which drops a
+   * cursor app's place. So not `hasNext: data && data.nextCursor !== null`,
+   * which is `undefined` while `data` loads, but
+   * `hasNext: data?.nextCursor != null`. In development the table warns when
+   * `hasNext` goes from a boolean to `undefined`.
    */
   hasNext?: boolean
   /** A page is being fetched: the pager's buttons wait for it, and the table is marked busy. */
@@ -281,6 +288,17 @@ function isRowOwnClick(e: MouseEvent<HTMLTableRowElement>, overlayOpenAtPress: b
 
 const hasValue = (v: ReactNode) => v !== null && v !== undefined && v !== false && v !== ""
 
+// Bundlers (Next.js, Vite) replace `process.env.NODE_ENV`; where nothing does and there is no `process`, stay quiet.
+// Declared in this module, so neither the package nor the apps building it need Node's types.
+declare const process: { env: { NODE_ENV?: string } }
+function isDevelopment() {
+  try {
+    return process.env.NODE_ENV !== "production"
+  } catch {
+    return false
+  }
+}
+
 const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? ""))
 
 // An unsorted header shows, faintly, where a click takes it: both ways, or the one way the column sorts.
@@ -351,9 +369,26 @@ export function DataTable<T>({
   const knownTotal = pagination !== undefined && (pagination.count !== undefined || !stepped)
   const pageSize = Math.max(1, pagination?.pageSize ?? 1)
   const pageCount = Math.max(1, Math.ceil(total / pageSize))
-  // A cursor's page is taken as given: with no total there is no last page to hold it to.
-  const page = !pagination ? 1 : knownTotal ? Math.min(Math.max(1, pagination.page), pageCount) : Math.max(1, pagination.page)
+  // A cursor's page is taken as given, total or not: it steps from where it is, so holding it to a page
+  // count that shrank meanwhile (rows deleted) would number it wrong and make Previous skip a page.
+  const page = !pagination ? 1 : stepped ? Math.max(1, pagination.page) : Math.min(Math.max(1, pagination.page), pageCount)
   const pageRows = pagination && !serverPaged ? sorted.slice((page - 1) * pageSize, page * pageSize) : sorted
+
+  // A cursor list that drops `hasNext` (e.g. `data && …` while loading) turns into a numbered one for a render:
+  // it then pages and sorts `rows` itself and may ask for a last page. Say so once, in development.
+  const hadHasNext = useRef(false)
+  const warnedHasNext = useRef(false)
+  const hasNextGiven = pagination?.hasNext !== undefined
+  useEffect(() => {
+    if (hasNextGiven) hadHasNext.current = true
+    else if (pagination && hadHasNext.current && !warnedHasNext.current && isDevelopment()) {
+      warnedHasNext.current = true
+      console.warn(
+        "DataTable: pagination.hasNext went from a boolean to undefined, so the table paged `rows` as numbered pages. " +
+          "Pass a boolean on every page and while one loads (`false` on the last), e.g. `hasNext: data?.nextCursor != null`.",
+      )
+    }
+  }, [hasNextGiven, pagination])
 
   // A list that shrank below the current page asks the app for the last page once, not on every render.
   // Not with a cursor: it can only step back, one page at a time, from where it is.
@@ -495,7 +530,7 @@ export function DataTable<T>({
                 <LuChevronLeft />
               </IconButton>
               <Text textStyle="sm" px="2" fontVariantNumeric="tabular-nums" aria-live="polite">
-                {knownTotal ? fill(m.pageOf, { page, pages: pageCount }) : fill(m.pageNumber, { page })}
+                {knownTotal ? fill(m.pageOf, { page, pages: Math.max(pageCount, page) }) : fill(m.pageNumber, { page })}
               </Text>
               <IconButton aria-label={m.nextPage} disabled={!pagination.hasNext} {...waiting} onClick={() => pagination.onPageChange(page + 1)}>
                 <LuChevronRight />
