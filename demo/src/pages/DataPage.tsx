@@ -1,5 +1,5 @@
 import { Badge, Button, createListCollection, HStack, Link, Portal, Select, Stack, Text } from "@chakra-ui/react"
-import { DataTable, EmptyState, FactList, FilterBar, GroupByMenu, MemberAvatar, TitleBar, SelectionBar, toaster, Totals, type DataColumn, type DataSort } from "@team6083/ui"
+import { DataTable, EmptyState, FactList, FilterBar, MemberAvatar, TitleBar, SelectionBar, toaster, Totals, type DataColumn, type DataSort } from "@team6083/ui"
 import { useMemo, useState } from "react"
 import { LuCheck, LuEye, LuSearchX, LuShoppingCart, LuX } from "react-icons/lu"
 
@@ -78,7 +78,7 @@ export function DataPage() {
   onClear={() => setStatus([])}
   positioning={{ placement: "right-start", flip: ["bottom-end"] }} // beside the button; under it on a phone
   // Grouping is a display choice, not a filter: it is not in activeCount and Clear filters leaves it.
-  actions={<GroupByMenu options={[{ value: "vendor", label: "Vendor" }, { value: "status", label: "Status" }]} value={grouping} onChange={(g) => { setGrouping(g); setPage(1) }} />}
+  grouping={{ options: [{ value: "vendor", label: "Vendor" }, { value: "status", label: "Status" }], value: grouping, onChange: (g) => { setGrouping(g); setPage(1) } }}
 >
   <Select.Root …>{/* filter fields */}</Select.Root>
 </FilterBar>
@@ -118,16 +118,14 @@ const columns = [
             activeCount={status.length}
             onClear={() => setStatus([])}
             positioning={{ placement: "right-start", flip: ["bottom-end"] }}
-            actions={
-              <GroupByMenu
-                options={[
-                  { value: "vendor", label: "Vendor" },
-                  { value: "status", label: "Status" },
-                ]}
-                value={grouping}
-                onChange={(g) => { setGrouping(g); setPage(1) }}
-              />
-            }
+            grouping={{
+              options: [
+                { value: "vendor", label: "Vendor" },
+                { value: "status", label: "Status" },
+              ],
+              value: grouping,
+              onChange: (g) => { setGrouping(g); setPage(1) },
+            }}
           >
             <Select.Root multiple collection={statuses} size="sm" value={status} onValueChange={(e) => setStatus(e.value)}>
               <Select.HiddenSelect />

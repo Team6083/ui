@@ -27,13 +27,19 @@ import { LuListFilter, LuRows3, LuSearch, LuX } from "react-icons/lu"
 import { Tooltip } from "../chakra/tooltip.js"
 import { useUiMessages } from "../i18n.js"
 
-export interface FilterBarProps extends Omit<FlexProps, "children"> {
+export interface FilterBarProps<V extends string = string> extends Omit<FlexProps, "children"> {
   search?: { value: string; onChange: (value: string) => void; placeholder?: string }
   /** How many filters are set; shown on the button so a filtered list never looks complete. */
   activeCount?: number
   onClear?: () => void
   /** The filter fields (selects, date pickers), shown in a popover under the 篩選 button. */
   children?: ReactNode
+  /**
+   * Grouping the rows, shown as a `GroupByMenu` between the search box and the
+   * 篩選 button. It is not a filter: not counted in `activeCount`, and Clear
+   * filters leaves it.
+   */
+  grouping?: GroupByMenuProps<V>
   /** Actions on the right of the bar, e.g. 新增批次 when the page header is far away. */
   actions?: ReactNode
   /**
@@ -46,7 +52,7 @@ export interface FilterBarProps extends Omit<FlexProps, "children"> {
 }
 
 /** A search box and one 篩選 button, instead of a row of always-open selects. */
-export function FilterBar({ search, activeCount = 0, onClear, children, actions, positioning, ...rest }: FilterBarProps) {
+export function FilterBar<V extends string = string>({ search, activeCount = 0, onClear, children, grouping, actions, positioning, ...rest }: FilterBarProps<V>) {
   const m = useUiMessages().data
   // The button's left edge (in the page) and width when the popover opened. The button grows
   // with the badge, and on a phone moves as the search box shrinks; the open popover keeps to
@@ -78,6 +84,7 @@ export function FilterBar({ search, activeCount = 0, onClear, children, actions,
           <Input size="sm" value={search.value} onChange={(e) => search.onChange(e.currentTarget.value)} placeholder={search.placeholder ?? m.search} aria-label={search.placeholder ?? m.search} />
         </InputGroup>
       )}
+      {grouping && <GroupByMenu {...grouping} />}
       {children && (
         <Popover.Root
           positioning={{ placement: "bottom-start", getAnchorElement: anchor, ...positioning }}
@@ -148,10 +155,11 @@ export interface GroupByMenuProps<V extends string = string> {
 const NO_GROUPING = "-1"
 
 /**
- * One control for grouping rows, for `FilterBar`'s `actions`: a button whose
+ * One control for grouping rows: a button whose
  * label shows the current grouping and opens the choices, with an ✕ beside it
  * to remove the grouping while one is set. Pass the choice to `DataTable`'s
- * `groupBy`.
+ * `groupBy`. On a data page, give it to `FilterBar`'s `grouping`, which puts it
+ * beside the 篩選 button; use it on its own only where there is no FilterBar.
  *
  * Grouping is how the rows are shown, not which rows are shown, so it is not
  * a filter: it is not counted in `FilterBar`'s `activeCount` and Clear filters

@@ -663,6 +663,24 @@ describe("GroupByMenu", () => {
   })
 })
 
+describe("FilterBar grouping", () => {
+  it("puts the group-by menu before the filter button and leaves it out of Clear filters", async () => {
+    const onClear = vi.fn()
+    const onChange = vi.fn()
+    const user = userEvent.setup()
+    renderWithUi(
+      <FilterBar activeCount={1} onClear={onClear} grouping={{ options: [{ value: "vendor", label: "Vendor" }], value: "vendor", onChange }}>
+        <span>field</span>
+      </FilterBar>,
+    )
+    const names = screen.getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)
+    expect(names.findIndex((n) => n?.startsWith("Group by"))).toBeLessThan(names.findIndex((n) => n?.startsWith("Filter")))
+    await user.click(screen.getAllByRole("button", { name: "Clear filters" }).at(-1)!)
+    expect(onClear).toHaveBeenCalled()
+    expect(onChange).not.toHaveBeenCalled()
+  })
+})
+
 describe("FactList and Totals", () => {
   it("pairs labels with values", () => {
     renderWithUi(<FactList items={[{ label: "Deadline", value: "11/23 03:34" }]} />)
