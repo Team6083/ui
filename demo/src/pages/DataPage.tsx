@@ -78,7 +78,7 @@ export function DataPage() {
   onClear={() => setStatus([])}
   positioning={{ placement: "right-start", flip: ["bottom-end"] }} // beside the button; under it on a phone
   // Grouping is a display choice, not a filter: it is not in activeCount and Clear filters leaves it.
-  actions={<GroupByMenu options={[{ value: "vendor", label: "Vendor" }, { value: "status", label: "Status" }]} value={grouping} onChange={setGrouping} />}
+  actions={<GroupByMenu options={[{ value: "vendor", label: "Vendor" }, { value: "status", label: "Status" }]} value={grouping} onChange={(g) => { setGrouping(g); setPage(1) }} />}
 >
   <Select.Root …>{/* filter fields */}</Select.Root>
 </FilterBar>
@@ -93,7 +93,7 @@ const columns = [
   rows={rows}
   columns={columns}
   getRowId={(item) => item.id}
-  groupBy={grouping === "vendor" ? (item) => item.vendor : grouping === "status" ? (item) => item.status : undefined}
+  groupBy={grouping === "vendor" ? (item) => item.vendor : grouping === "status" ? (item) => STATUS_LABEL[item.status] : undefined}
   sort={{ by: sort, onChange: setSort }}
   pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize, pageSizes: [4, 8] }}
   selection={{ selected, onChange: setSelected, canSelect: (item) => item.status === "approved" }}
@@ -125,7 +125,7 @@ const columns = [
                   { value: "status", label: "Status" },
                 ]}
                 value={grouping}
-                onChange={setGrouping}
+                onChange={(g) => { setGrouping(g); setPage(1) }}
               />
             }
           >

@@ -99,7 +99,9 @@ rules are the reference here.
   server pages, pass `count` and the current page's rows.
 - Grouping rows is a `GroupByMenu` in `FilterBar`'s `actions`, with its choice
   passed to `DataTable`'s `groupBy`: not a switch, and not a filter. It is not
-  counted in `activeCount` and Clear filters leaves it.
+  counted in `activeCount` and Clear filters leaves it. Go back to page 1
+  when the grouping changes: the table orders rows by group before paging, so
+  the same page number would show other rows.
 - A cell with no value returns `null`, not a dash (and an empty list becomes
   `null` too): the card on a phone then leaves the line out, and the table
   shows `emptyCell` (usually "—").

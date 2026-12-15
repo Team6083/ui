@@ -159,18 +159,30 @@ const NO_GROUPING = "-1"
  */
 export function GroupByMenu<V extends string = string>({ options, value, onChange }: GroupByMenuProps<V>) {
   const m = useUiMessages().data
+  // The ✕ goes away once pressed; focus moves back to the button so keyboard users keep their place.
+  const trigger = useRef<HTMLButtonElement>(null)
   const index = value === null ? -1 : options.findIndex((o) => o.value === value)
   const current = index === -1 ? null : options[index]!
   return (
     <Menu.Root positioning={{ placement: "bottom-end" }}>
       <Group attached>
         <Menu.Trigger asChild>
-          <Button size="sm" variant="outline">
+          <Button ref={trigger} size="sm" variant="outline">
             <LuRows3 />
-            {current ? m.groupBySet.replace("{option}", current.label) : m.groupBy}
+            {current ? m.groupBySet.replace("{option}", () => current.label) : m.groupBy}
           </Button>
         </Menu.Trigger>
-        {current && <CloseButton size="sm" variant="outline" aria-label={m.removeGrouping} onClick={() => onChange(null)} />}
+        {current && (
+          <CloseButton
+            size="sm"
+            variant="outline"
+            aria-label={m.removeGrouping}
+            onClick={() => {
+              onChange(null)
+              trigger.current?.focus()
+            }}
+          />
+        )}
       </Group>
       <Portal>
         <Menu.Positioner>
@@ -219,7 +231,7 @@ export interface SelectionBarProps extends Omit<FlexProps, "children"> {
 export function SelectionBar({ count, onClear, children, ...rest }: SelectionBarProps) {
   const m = useUiMessages().data
   if (count === 0) return null
-  const selected = m.selected.replace("{count}", String(count))
+  const selected = m.selected.replace("{count}", () => String(count))
   return (
     <Flex
       role="region"

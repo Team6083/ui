@@ -638,6 +638,24 @@ describe("GroupByMenu", () => {
     expect(onChange).toHaveBeenLastCalledWith(null)
   })
 
+  it("removes the grouping from the menu and keeps focus on the button after the ✕", async () => {
+    const onChange = vi.fn()
+    const user = userEvent.setup()
+    const { rerender } = renderWithUi(<GroupByMenu options={options} value="vendor" onChange={onChange} />)
+    await user.click(screen.getByRole("button", { name: "Group by: Vendor" }))
+    await user.click(await screen.findByRole("menuitemradio", { name: "No grouping" }))
+    expect(onChange).toHaveBeenLastCalledWith(null)
+    rerender(<GroupByMenu options={options} value="vendor" onChange={onChange} />)
+    await user.click(screen.getByRole("button", { name: "Remove grouping" }))
+    rerender(<GroupByMenu options={options} value={null} onChange={onChange} />)
+    expect(screen.getByRole("button", { name: "Group by" })).toHaveFocus()
+  })
+
+  it("shows a label with $ patterns as written", () => {
+    renderWithUi(<GroupByMenu options={[{ value: "cost", label: "Cost $$" }]} value="cost" onChange={() => {}} />)
+    expect(screen.getByRole("button", { name: "Group by: Cost $$" })).toBeInTheDocument()
+  })
+
   it("shows a value that is not an option as not grouped", () => {
     renderWithUi(<GroupByMenu options={options} value="subsystem" onChange={() => {}} />)
     expect(screen.getByRole("button", { name: "Group by" })).toBeInTheDocument()
