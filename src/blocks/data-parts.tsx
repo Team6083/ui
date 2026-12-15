@@ -3,12 +3,15 @@
 import {
   Badge,
   Button,
+  CloseButton,
   DataList,
   Flex,
+  Group,
   HStack,
   Icon,
   Input,
   InputGroup,
+  Menu,
   Popover,
   Portal,
   Span,
@@ -19,7 +22,7 @@ import {
   type PopoverRootProps,
 } from "@chakra-ui/react"
 import { useRef, type ReactNode } from "react"
-import { LuListFilter, LuSearch, LuX } from "react-icons/lu"
+import { LuListFilter, LuRows3, LuSearch, LuX } from "react-icons/lu"
 
 import { Tooltip } from "../chakra/tooltip.js"
 import { useUiMessages } from "../i18n.js"
@@ -126,6 +129,74 @@ export function FilterBar({ search, activeCount = 0, onClear, children, actions,
         </HStack>
       )}
     </Flex>
+  )
+}
+
+export interface GroupByMenuProps<V extends string = string> {
+  /** The ways to group, without "no grouping" (the menu adds that itself). */
+  options: { value: V; label: string }[]
+  /**
+   * The current grouping; `null` is not grouped. A value that is not in `options`
+   * shows as not grouped, so an app can hide an option from some viewers without
+   * resetting the choice it stored.
+   */
+  value: V | null
+  onChange: (value: V | null) => void
+}
+
+// Radio values are the options' indexes and "none" is -1, so no option value can clash with it.
+const NO_GROUPING = "-1"
+
+/**
+ * One control for grouping rows, for `FilterBar`'s `actions`: a button whose
+ * label shows the current grouping and opens the choices, with an ✕ beside it
+ * to remove the grouping while one is set. Pass the choice to `DataTable`'s
+ * `groupBy`.
+ *
+ * Grouping is how the rows are shown, not which rows are shown, so it is not
+ * a filter: it is not counted in `FilterBar`'s `activeCount` and Clear filters
+ * leaves it. Keeping the choice (in localStorage, say) is up to the app.
+ */
+export function GroupByMenu<V extends string = string>({ options, value, onChange }: GroupByMenuProps<V>) {
+  const m = useUiMessages().data
+  const index = value === null ? -1 : options.findIndex((o) => o.value === value)
+  const current = index === -1 ? null : options[index]!
+  return (
+    <Menu.Root positioning={{ placement: "bottom-end" }}>
+      <Group attached>
+        <Menu.Trigger asChild>
+          <Button size="sm" variant="outline">
+            <LuRows3 />
+            {current ? m.groupBySet.replace("{option}", current.label) : m.groupBy}
+          </Button>
+        </Menu.Trigger>
+        {current && <CloseButton size="sm" variant="outline" aria-label={m.removeGrouping} onClick={() => onChange(null)} />}
+      </Group>
+      <Portal>
+        <Menu.Positioner>
+          <Menu.Content>
+            <Menu.RadioItemGroup
+              value={String(index)}
+              onValueChange={(e) => {
+                const picked = options[Number(e.value)]
+                onChange(picked ? picked.value : null)
+              }}
+            >
+              <Menu.RadioItem value={NO_GROUPING}>
+                {m.noGrouping}
+                <Menu.ItemIndicator />
+              </Menu.RadioItem>
+              {options.map((o, i) => (
+                <Menu.RadioItem key={o.value} value={String(i)}>
+                  {o.label}
+                  <Menu.ItemIndicator />
+                </Menu.RadioItem>
+              ))}
+            </Menu.RadioItemGroup>
+          </Menu.Content>
+        </Menu.Positioner>
+      </Portal>
+    </Menu.Root>
   )
 }
 

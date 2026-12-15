@@ -17,7 +17,7 @@ same pages.
 | `AppShell`, `AccountMenu`, `LanguageMenu`, `SignOutMenuItem`, `SignInButton`, `BuildInfo`, `ColorModeButton` | The frame every app shares, from OverHours: app name, pages with icons, color mode (system, light, dark), an account menu each app fills with its own items, phone drawer, footer, update banner | [DESIGN.md](DESIGN.md) |
 | `TitleBar`, `PageColumn`, `EmptyState`, `MemberAvatar` | A heading with its status, count and actions, for a page, a section or a card; a page's 5xl column inside a wide app; the empty-list message; a person's avatar | [DESIGN.md](DESIGN.md) |
 
-| `DataTable`, `FilterBar`, `SelectionBar`, `FactList`, `Totals` | Pages of records to pick from and act on: a table that becomes cards on a phone with row actions in a ⋯ menu, filters behind one button, a bar for acting on the picked rows, a record's facts, amounts that add up | [DESIGN.md](DESIGN.md): Data pages |
+| `DataTable`, `FilterBar`, `GroupByMenu`, `SelectionBar`, `FactList`, `Totals` | Pages of records to pick from and act on: a table that becomes cards on a phone with row actions in a ⋯ menu, filters behind one button, a group-by menu, a bar for acting on the picked rows, a record's facts, amounts that add up | [DESIGN.md](DESIGN.md): Data pages |
 
 How apps should look, and what to use these for, is in [DESIGN.md](DESIGN.md).
 OverHours is the reference. Every block is on show, live and with its code, in

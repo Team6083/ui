@@ -32,6 +32,11 @@ export interface UiMessages {
     clearSelection: string
     filter: string
     clearFilters: string
+    groupBy: string
+    /** {option} is replaced with the name of the current grouping. */
+    groupBySet: string
+    removeGrouping: string
+    noGrouping: string
     search: string
     sortBy: string
     defaultOrder: string
@@ -99,6 +104,10 @@ export const uiMessages: Record<UiLocale, UiMessages> = {
       clearSelection: "Clear selection",
       filter: "Filter",
       clearFilters: "Clear filters",
+      groupBy: "Group by",
+      groupBySet: "Group by: {option}",
+      removeGrouping: "Remove grouping",
+      noGrouping: "No grouping",
       search: "Search",
       sortBy: "Sort by",
       defaultOrder: "Default order",
@@ -160,6 +169,10 @@ export const uiMessages: Record<UiLocale, UiMessages> = {
       clearSelection: "取消選取",
       filter: "篩選",
       clearFilters: "清除篩選",
+      groupBy: "分組依據",
+      groupBySet: "分組：{option}",
+      removeGrouping: "取消分組",
+      noGrouping: "不分組",
       search: "搜尋",
       sortBy: "排序",
       defaultOrder: "預設順序",
