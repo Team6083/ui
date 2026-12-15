@@ -674,7 +674,10 @@ describe("FilterBar grouping", () => {
       </FilterBar>,
     )
     const names = screen.getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)
-    expect(names.findIndex((n) => n?.startsWith("Group by"))).toBeLessThan(names.findIndex((n) => n?.startsWith("Filter")))
+    const groupAt = names.findIndex((n) => n?.startsWith("Group by"))
+    const filterAt = names.findIndex((n) => n?.startsWith("Filter"))
+    expect(groupAt).toBeGreaterThanOrEqual(0)
+    expect(groupAt).toBeLessThan(filterAt)
     await user.click(screen.getAllByRole("button", { name: "Clear filters" }).at(-1)!)
     expect(onClear).toHaveBeenCalled()
     expect(onChange).not.toHaveBeenCalled()
