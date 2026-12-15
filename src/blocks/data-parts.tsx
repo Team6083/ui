@@ -3,12 +3,15 @@
 import {
   Badge,
   Button,
+  CloseButton,
   DataList,
   Flex,
+  Group,
   HStack,
   Icon,
   Input,
   InputGroup,
+  Menu,
   Popover,
   Portal,
   Span,
@@ -19,18 +22,24 @@ import {
   type PopoverRootProps,
 } from "@chakra-ui/react"
 import { useRef, type ReactNode } from "react"
-import { LuListFilter, LuSearch, LuX } from "react-icons/lu"
+import { LuListFilter, LuRows3, LuSearch, LuX } from "react-icons/lu"
 
 import { Tooltip } from "../chakra/tooltip.js"
 import { useUiMessages } from "../i18n.js"
 
-export interface FilterBarProps extends Omit<FlexProps, "children"> {
+export interface FilterBarProps<V extends string = string> extends Omit<FlexProps, "children"> {
   search?: { value: string; onChange: (value: string) => void; placeholder?: string }
   /** How many filters are set; shown on the button so a filtered list never looks complete. */
   activeCount?: number
   onClear?: () => void
   /** The filter fields (selects, date pickers), shown in a popover under the 篩選 button. */
   children?: ReactNode
+  /**
+   * Grouping the rows, shown as a `GroupByMenu` between the search box and the
+   * 篩選 button. It is not a filter: not counted in `activeCount`, and Clear
+   * filters leaves it.
+   */
+  grouping?: GroupByMenuProps<V>
   /** Actions on the right of the bar, e.g. 新增批次 when the page header is far away. */
   actions?: ReactNode
   /**
@@ -43,7 +52,7 @@ export interface FilterBarProps extends Omit<FlexProps, "children"> {
 }
 
 /** A search box and one 篩選 button, instead of a row of always-open selects. */
-export function FilterBar({ search, activeCount = 0, onClear, children, actions, positioning, ...rest }: FilterBarProps) {
+export function FilterBar<V extends string = string>({ search, activeCount = 0, onClear, children, grouping, actions, positioning, ...rest }: FilterBarProps<V>) {
   const m = useUiMessages().data
   // The button's left edge (in the page) and width when the popover opened. The button grows
   // with the badge, and on a phone moves as the search box shrinks; the open popover keeps to
@@ -75,6 +84,7 @@ export function FilterBar({ search, activeCount = 0, onClear, children, actions,
           <Input size="sm" value={search.value} onChange={(e) => search.onChange(e.currentTarget.value)} placeholder={search.placeholder ?? m.search} aria-label={search.placeholder ?? m.search} />
         </InputGroup>
       )}
+      {grouping && <GroupByMenu {...grouping} />}
       {children && (
         <Popover.Root
           positioning={{ placement: "bottom-start", getAnchorElement: anchor, ...positioning }}
@@ -129,6 +139,87 @@ export function FilterBar({ search, activeCount = 0, onClear, children, actions,
   )
 }
 
+export interface GroupByMenuProps<V extends string = string> {
+  /** The ways to group, without "no grouping" (the menu adds that itself). */
+  options: { value: V; label: string }[]
+  /**
+   * The current grouping; `null` is not grouped. A value that is not in `options`
+   * shows as not grouped, so an app can hide an option from some viewers without
+   * resetting the choice it stored.
+   */
+  value: V | null
+  onChange: (value: V | null) => void
+}
+
+// Radio values are the options' indexes and "none" is -1, so no option value can clash with it.
+const NO_GROUPING = "-1"
+
+/**
+ * One control for grouping rows: a button whose
+ * label shows the current grouping and opens the choices, with an ✕ beside it
+ * to remove the grouping while one is set. Pass the choice to `DataTable`'s
+ * `groupBy`. On a data page, give it to `FilterBar`'s `grouping`, which puts it
+ * beside the 篩選 button; use it on its own only where there is no FilterBar.
+ *
+ * Grouping is how the rows are shown, not which rows are shown, so it is not
+ * a filter: it is not counted in `FilterBar`'s `activeCount` and Clear filters
+ * leaves it. Keeping the choice (in localStorage, say) is up to the app.
+ */
+export function GroupByMenu<V extends string = string>({ options, value, onChange }: GroupByMenuProps<V>) {
+  const m = useUiMessages().data
+  // The ✕ goes away once pressed; focus moves back to the button so keyboard users keep their place.
+  const trigger = useRef<HTMLButtonElement>(null)
+  const index = value === null ? -1 : options.findIndex((o) => o.value === value)
+  const current = index === -1 ? null : options[index]!
+  return (
+    <Menu.Root positioning={{ placement: "bottom-end" }}>
+      <Group attached>
+        <Menu.Trigger asChild>
+          <Button ref={trigger} size="sm" variant="outline">
+            <LuRows3 />
+            {current ? m.groupBySet.replace("{option}", () => current.label) : m.groupBy}
+          </Button>
+        </Menu.Trigger>
+        {current && (
+          <CloseButton
+            size="sm"
+            variant="outline"
+            aria-label={m.removeGrouping}
+            onClick={() => {
+              onChange(null)
+              trigger.current?.focus()
+            }}
+          />
+        )}
+      </Group>
+      <Portal>
+        <Menu.Positioner>
+          <Menu.Content>
+            <Menu.RadioItemGroup
+              value={String(index)}
+              onValueChange={(e) => {
+                const picked = options[Number(e.value)]
+                onChange(picked ? picked.value : null)
+              }}
+            >
+              <Menu.RadioItem value={NO_GROUPING}>
+                {m.noGrouping}
+                <Menu.ItemIndicator />
+              </Menu.RadioItem>
+              {options.map((o, i) => (
+                <Menu.RadioItem key={o.value} value={String(i)}>
+                  {o.label}
+                  <Menu.ItemIndicator />
+                </Menu.RadioItem>
+              ))}
+            </Menu.RadioItemGroup>
+          </Menu.Content>
+        </Menu.Positioner>
+      </Portal>
+    </Menu.Root>
+  )
+}
+
 export interface SelectionBarProps extends Omit<FlexProps, "children"> {
   count: number
   onClear: () => void
@@ -148,7 +239,7 @@ export interface SelectionBarProps extends Omit<FlexProps, "children"> {
 export function SelectionBar({ count, onClear, children, ...rest }: SelectionBarProps) {
   const m = useUiMessages().data
   if (count === 0) return null
-  const selected = m.selected.replace("{count}", String(count))
+  const selected = m.selected.replace("{count}", () => String(count))
   return (
     <Flex
       role="region"

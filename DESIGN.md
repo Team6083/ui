@@ -97,6 +97,12 @@ rules are the reference here.
 - Paginate (`pagination`) when a list can grow past roughly 50 rows; below that,
   show everything. One pager under the table, never "load more". When the
   server pages, pass `count` and the current page's rows.
+- Grouping rows is `FilterBar`'s `grouping` (a `GroupByMenu` between the
+  search box and the 篩選 button), with its choice passed to `DataTable`'s
+  `groupBy`: not a switch, and not a filter. It is not counted in
+  `activeCount` and Clear filters leaves it. Go back to page 1
+  when the grouping changes: the table orders rows by group before paging, so
+  the same page number would show other rows.
 - A cell with no value returns `null`, not a dash (and an empty list becomes
   `null` too): the card on a phone then leaves the line out, and the table
   shows `emptyCell` (usually "—").

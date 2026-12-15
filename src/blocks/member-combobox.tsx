@@ -162,7 +162,7 @@ function PickedTags({ members, removeLabel, readOnly }: { members: ComboboxMembe
                 {/* Zag's clearValue ignores readOnly, so the ✕ must not be there. */}
                 {!combobox.disabled && !readOnly && (
                   <Tag.EndElement>
-                    <Tag.CloseTrigger aria-label={removeLabel.replace("{name}", label)} onClick={() => combobox.clearValue(member.id)} />
+                    <Tag.CloseTrigger aria-label={removeLabel.replace("{name}", () => label)} onClick={() => combobox.clearValue(member.id)} />
                   </Tag.EndElement>
                 )}
               </Tag.Root>

@@ -94,11 +94,13 @@ export {
 export {
   FactList,
   FilterBar,
+  GroupByMenu,
   SelectionBar,
   Totals,
   type Fact,
   type FactListProps,
   type FilterBarProps,
+  type GroupByMenuProps,
   type SelectionBarProps,
   type TotalsLine,
   type TotalsProps,

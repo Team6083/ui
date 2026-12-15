@@ -5,7 +5,7 @@ import { useState } from "react"
 
 import { renderWithUi } from "../test-utils.js"
 import { DataTable, type DataColumn, type DataPagination, type DataSort } from "./data-table.js"
-import { FactList, FilterBar, SelectionBar, Totals } from "./data-parts.js"
+import { FactList, FilterBar, GroupByMenu, SelectionBar, Totals } from "./data-parts.js"
 
 interface Item {
   id: string
@@ -614,6 +614,73 @@ describe("FilterBar", () => {
       </FilterBar>,
     )
     expect(screen.getByRole("button", { name: /^Filter\s*3$/ })).toBeInTheDocument()
+  })
+})
+
+describe("GroupByMenu", () => {
+  const options = [
+    { value: "vendor", label: "Vendor" },
+    { value: "status", label: "Status" },
+  ]
+
+  it("shows the current grouping, picks another and removes it with the ✕", async () => {
+    const onChange = vi.fn()
+    const user = userEvent.setup()
+    const { rerender } = renderWithUi(<GroupByMenu options={options} value={null} onChange={onChange} />)
+    expect(screen.getByRole("button", { name: "Group by" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Remove grouping" })).not.toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Group by" }))
+    await user.click(await screen.findByRole("menuitemradio", { name: "Status" }))
+    expect(onChange).toHaveBeenCalledWith("status")
+    rerender(<GroupByMenu options={options} value="vendor" onChange={onChange} />)
+    expect(screen.getByRole("button", { name: "Group by: Vendor" })).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Remove grouping" }))
+    expect(onChange).toHaveBeenLastCalledWith(null)
+  })
+
+  it("removes the grouping from the menu and keeps focus on the button after the ✕", async () => {
+    const onChange = vi.fn()
+    const user = userEvent.setup()
+    const { rerender } = renderWithUi(<GroupByMenu options={options} value="vendor" onChange={onChange} />)
+    await user.click(screen.getByRole("button", { name: "Group by: Vendor" }))
+    await user.click(await screen.findByRole("menuitemradio", { name: "No grouping" }))
+    expect(onChange).toHaveBeenLastCalledWith(null)
+    rerender(<GroupByMenu options={options} value="vendor" onChange={onChange} />)
+    await user.click(screen.getByRole("button", { name: "Remove grouping" }))
+    rerender(<GroupByMenu options={options} value={null} onChange={onChange} />)
+    expect(screen.getByRole("button", { name: "Group by" })).toHaveFocus()
+  })
+
+  it("shows a label with $ patterns as written", () => {
+    renderWithUi(<GroupByMenu options={[{ value: "cost", label: "Cost $$" }]} value="cost" onChange={() => {}} />)
+    expect(screen.getByRole("button", { name: "Group by: Cost $$" })).toBeInTheDocument()
+  })
+
+  it("shows a value that is not an option as not grouped", () => {
+    renderWithUi(<GroupByMenu options={options} value="subsystem" onChange={() => {}} />)
+    expect(screen.getByRole("button", { name: "Group by" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Remove grouping" })).not.toBeInTheDocument()
+  })
+})
+
+describe("FilterBar grouping", () => {
+  it("puts the group-by menu before the filter button and leaves it out of Clear filters", async () => {
+    const onClear = vi.fn()
+    const onChange = vi.fn()
+    const user = userEvent.setup()
+    renderWithUi(
+      <FilterBar activeCount={1} onClear={onClear} grouping={{ options: [{ value: "vendor", label: "Vendor" }], value: "vendor", onChange }}>
+        <span>field</span>
+      </FilterBar>,
+    )
+    const names = screen.getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)
+    const groupAt = names.findIndex((n) => n?.startsWith("Group by"))
+    const filterAt = names.findIndex((n) => n?.startsWith("Filter"))
+    expect(groupAt).toBeGreaterThanOrEqual(0)
+    expect(groupAt).toBeLessThan(filterAt)
+    await user.click(screen.getAllByRole("button", { name: "Clear filters" }).at(-1)!)
+    expect(onClear).toHaveBeenCalled()
+    expect(onChange).not.toHaveBeenCalled()
   })
 })
 

@@ -1,4 +1,4 @@
-import { Badge, Button, createListCollection, HStack, Link, Portal, Select, Stack, Switch, Text } from "@chakra-ui/react"
+import { Badge, Button, createListCollection, HStack, Link, Portal, Select, Stack, Text } from "@chakra-ui/react"
 import { DataTable, EmptyState, FactList, FilterBar, MemberAvatar, TitleBar, SelectionBar, toaster, Totals, type DataColumn, type DataSort } from "@team6083/ui"
 import { useMemo, useState } from "react"
 import { LuCheck, LuEye, LuSearchX, LuShoppingCart, LuX } from "react-icons/lu"
@@ -37,7 +37,7 @@ const COLUMNS: DataColumn<Item>[] = [
 export function DataPage() {
   const [search, setSearch] = useState("")
   const [status, setStatus] = useState<string[]>([])
-  const [grouped, setGrouped] = useState(true)
+  const [grouping, setGrouping] = useState<"vendor" | "status" | null>("vendor")
   const [selected, setSelected] = useState<string[]>([])
   const [sort, setSort] = useState<DataSort["by"]>(null)
   const [page, setPage] = useState(1)
@@ -77,6 +77,8 @@ export function DataPage() {
   activeCount={status.length}
   onClear={() => setStatus([])}
   positioning={{ placement: "right-start", flip: ["bottom-end"] }} // beside the button; under it on a phone
+  // Grouping is a display choice, not a filter: it is not in activeCount and Clear filters leaves it.
+  grouping={{ options: [{ value: "vendor", label: "Vendor" }, { value: "status", label: "Status" }], value: grouping, onChange: (g) => { setGrouping(g); setPage(1) } }}
 >
   <Select.Root …>{/* filter fields */}</Select.Root>
 </FilterBar>
@@ -91,7 +93,7 @@ const columns = [
   rows={rows}
   columns={columns}
   getRowId={(item) => item.id}
-  groupBy={(item) => item.vendor}
+  groupBy={grouping === "vendor" ? (item) => item.vendor : grouping === "status" ? (item) => STATUS_LABEL[item.status] : undefined}
   sort={{ by: sort, onChange: setSort }}
   pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize, pageSizes: [4, 8] }}
   selection={{ selected, onChange: setSelected, canSelect: (item) => item.status === "approved" }}
@@ -116,13 +118,14 @@ const columns = [
             activeCount={status.length}
             onClear={() => setStatus([])}
             positioning={{ placement: "right-start", flip: ["bottom-end"] }}
-            actions={
-              <Switch.Root size="sm" checked={grouped} onCheckedChange={(e) => setGrouped(e.checked)}>
-                <Switch.HiddenInput />
-                <Switch.Control />
-                <Switch.Label>Group by vendor</Switch.Label>
-              </Switch.Root>
-            }
+            grouping={{
+              options: [
+                { value: "vendor", label: "Vendor" },
+                { value: "status", label: "Status" },
+              ],
+              value: grouping,
+              onChange: (g) => { setGrouping(g); setPage(1) },
+            }}
           >
             <Select.Root multiple collection={statuses} size="sm" value={status} onValueChange={(e) => setStatus(e.value)}>
               <Select.HiddenSelect />
@@ -155,8 +158,8 @@ const columns = [
             rows={rows}
             columns={COLUMNS}
             getRowId={(item) => item.id}
-            groupBy={grouped ? (item) => item.vendor : undefined}
-            groupLabel={(vendor, items) => `${vendor} · ${items.length}`}
+            groupBy={grouping === "vendor" ? (item) => item.vendor : grouping === "status" ? (item) => STATUS_LABEL[item.status] : undefined}
+            groupLabel={(group, items) => `${group} · ${items.length}`}
             sort={{ by: sort, onChange: setSort }}
             pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize, pageSizes: [4, 8] }}
             selection={{ selected, onChange: setSelected, canSelect: (item) => item.status === "approved" }}
