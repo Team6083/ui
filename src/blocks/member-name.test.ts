@@ -1,4 +1,4 @@
-import { memberDisplayName } from "./member-avatar.js"
+import { memberDisplayName } from "./member-name.js"
 
 describe("memberDisplayName", () => {
   it("puts the family name first for Chinese, Japanese and Korean, without spaces", () => {
