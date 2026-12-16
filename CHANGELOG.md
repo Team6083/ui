@@ -1,5 +1,75 @@
 # Changelog
 
+## [0.5.0] - 2026-12-16
+
+### Minor Changes
+
+- `DataTable` shows lists that a server sorts and pages by cursor, with or
+  without a total. `sort.manual` keeps `rows` in the order they came, without a
+  made-up `pagination.count`. A column's `sortDirections` lists the directions
+  its header goes through before going off (`["desc"]` for a key the server
+  sorts newest first only); the phone sort select keeps to them too. With a
+  manual sort, `sortDirections` alone makes a header sortable, without a
+  `sortValue`.
+
+  `pagination` takes `hasNext` for a server that pages by cursor: the pager then
+  offers previous and next around the page number, calling `onPageChange` with
+  the page before or after, and the rows-per-page select works as before. With
+  `count` too it also shows the page count and the number of rows; either way
+  the page is taken as given, never held to a page count. In development the
+  table warns when `hasNext` goes from a boolean to `undefined`, which turns a
+  cursor-paged table into a numbered one for a render. `pagination.loading`
+  makes the pager's buttons wait and marks the table `aria-busy`, with or
+  without a cursor. A cursor-paged table with no rows keeps its pager beside
+  `empty`, so an empty page with more after it, or an emptied later page, still
+  leads on or back. Tables that pass none of these look and behave as before.
+
+  An unsorted header of a column that sorts one way shows that direction's
+  arrow, faint, instead of both. On a phone, the button that flips the sort
+  direction no longer shows when the sort is by a column the table does not
+  show (the select then reads "Default order").
+- `FilterBar` takes `grouping` (`options`, `value`, `onChange`) and shows a
+  `GroupByMenu` between the search box and the 篩選 button. `GroupByMenu` is the
+  control for grouping the rows of a `DataTable`: a button that shows the
+  current grouping and opens the choices (`options`, with "No grouping" added),
+  and an ✕ beside it that removes the grouping. `value` is `null` when not
+  grouped; a value that is not in `options` shows as not grouped. Grouping is a
+  display choice, not a filter, so it is not counted in `activeCount` and Clear
+  filters leaves it.
+- The small icon buttons Chakra left with the arrow cursor now show the pointer
+  like every other button: the ✕ and ▼ of `Combobox`, the ✕ of `Select` and
+  `Tag`, and the calendar and ✕ of `DatePicker`. Disabled, they show
+  `not-allowed`.
+- `MemberCombobox` picks one member, or several with `multiple`, from a list
+  searched by any part of their name, username, `keywords` (such as a student
+  number) or email before the "@", by the start of their whole email when the
+  search has an "@", and by the start of their id. Names show as
+  `memberDisplayName` builds them, with the username and email under each. With
+  `name`, the picked ids are submitted in a form. `memberMatches` is the same
+  search, for filtering members elsewhere.
+- `memberDisplayName` gives the name to show for a member from their profile's
+  name claims: their `nickname` when `name_preference` is `"nickname"`, else
+  `given_name`, `middle_name` and `family_name` in the order
+  `name_order_preference` asks for. Without that preference, a name in Chinese,
+  Japanese or Korean puts the family name first and other names put the given
+  name first. Parts are joined without spaces when all of them are CJK
+  ("林怡君"), with spaces otherwise ("Ada King Lovelace"). A profile with no name
+  parts falls back to `name`, then `nickname`.
+- Read-only fields now look read-only, so they no longer pass for editable ones
+  until someone types. Their text stays full strength, unlike disabled. Fields
+  with a box (Input, Textarea, NumberInput, PinInput, Select, Combobox,
+  TagsInput, DatePicker, ColorPicker) get a muted fill, or a plain border on the
+  `subtle` variant, and hide the buttons that would change the value. Checkbox,
+  RadioGroup, Switch, CheckboxCard and RadioCard turn muted gray instead of the
+  palette's color; SegmentGroup and RatingGroup only lose the clickable cursor.
+  Fields an app has set `readOnly` on change look without any code change.
+
+### Patch Changes
+
+- `MemberCombobox`'s remove label and `SelectionBar`'s count no longer treat `$`
+  patterns (`$$`, `$&`) in a name as replacement patterns, so a name like
+  "Cost $$" reads as written.
+
 ## [0.4.0] - 2026-12-04
 
 ### Minor Changes
