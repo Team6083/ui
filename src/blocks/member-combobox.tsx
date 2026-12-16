@@ -4,7 +4,8 @@ import { Combobox, createListCollection, HStack, Portal, Stack, Tag, Text, useFi
 import { useMemo, useState } from "react"
 
 import { useUiMessages } from "../i18n.js"
-import { MemberAvatar, memberDisplayName, type MemberNameProfile } from "./member-avatar.js"
+import { MemberAvatar } from "./member-avatar.js"
+import { memberDisplayName, type MemberNameProfile } from "./member-name.js"
 
 /** A member to pick: their profile's name claims plus what else people search them by. */
 export interface ComboboxMember extends MemberNameProfile {
