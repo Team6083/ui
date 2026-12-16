@@ -94,9 +94,19 @@ rules are the reference here.
 - Make a table sortable (`sort`, with a `sortValue` on the columns people
   order by) when it is a long list people scan by name or date. Short lists
   and lists with a meaningful fixed order (a queue, a ranking) stay as they are.
+  When the server sorts, pass `manual: true` and the rows in the order they
+  came; a column then needs `sortDirections`, not a `sortValue`. Give a column
+  only the directions the server sorts it in (`["desc"]` for newest first), so
+  its header never offers an order the list cannot show.
 - Paginate (`pagination`) when a list can grow past roughly 50 rows; below that,
   show everything. One pager under the table, never "load more". When the
-  server pages, pass `count` and the current page's rows.
+  server pages, pass `count` and the current page's rows. When it pages by
+  cursor, pass `hasNext` as well or instead (`false` on the last page, never
+  left out): the pager then offers previous and next around the page number,
+  with the page count and the total when there is a `count`. Keep the cursor
+  of each page visited and look it up in `onPageChange`; go back to the first
+  page, dropping the cursors, when the sort, a filter or the page size changes.
+  Pass `loading` while a page is fetched.
 - Grouping rows is `FilterBar`'s `grouping` (a `GroupByMenu` between the
   search box and the 篩選 button), with its choice passed to `DataTable`'s
   `groupBy`: not a switch, and not a filter. It is not counted in
