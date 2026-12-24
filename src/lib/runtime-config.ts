@@ -2,10 +2,12 @@
 // it into the build.
 
 /** The fields every app's config.json has; apps add their own after these. */
-export interface BaseRuntimeConfig {
-  apiBaseUrl: string
+export type BaseRuntimeConfig = {
   oidc: { authority: string; clientId: string; scope: string }
-}
+} & (
+  | { apiBaseUrl: string; apis?: never }
+  | { apis: Record<string, { baseUrl: string }>; apiBaseUrl?: never }
+)
 
 /** Every problem found in config.json, so they can be fixed in one pass. */
 export class ConfigError extends Error {
@@ -33,7 +35,20 @@ export function baseConfigIssues(raw: unknown): string[] {
     if (typeof value !== "string" || value.trim() === "") issues.push(`${path} is missing or empty`)
   }
 
-  requireString(raw.apiBaseUrl, "apiBaseUrl")
+  const hasSingle = Object.hasOwn(raw, "apiBaseUrl")
+  const hasNamed = Object.hasOwn(raw, "apis")
+  if (hasSingle === hasNamed) issues.push("config.json must contain exactly one of apiBaseUrl or apis")
+  if (hasSingle) requireString(raw.apiBaseUrl, "apiBaseUrl")
+  if (hasNamed) {
+    if (!isRecord(raw.apis) || Object.keys(raw.apis).length === 0) {
+      issues.push("apis must be a non-empty object")
+    } else {
+      for (const [service, api] of Object.entries(raw.apis)) {
+        requireString(isRecord(api) ? api.baseUrl : undefined, `apis.${service}.baseUrl`)
+      }
+    }
+  }
+
   if (!isRecord(raw.oidc)) {
     issues.push("oidc is missing")
   } else {

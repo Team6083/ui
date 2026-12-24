@@ -65,6 +65,15 @@ Disable save buttons with `useAppOutdated()`. When the server returns
 
 ## Use it in a Vite SPA
 
+Alongside `oidc`, supply exactly one of `apiBaseUrl` or a non-empty `apis`
+object. One named service is enough, for example
+`"apis": { "orders": { "baseUrl": "https://orders.example.org" } }`.
+Each service needs a non-blank `baseUrl`.
+
+`BaseRuntimeConfig` is now a union. After calling `parseBaseConfig`, check
+`config.apis` before reading named services. In the other branch,
+`config.apiBaseUrl` is a string. Use an intersection as below to add app fields.
+
 ```tsx
 // src/config.ts
 import { baseConfigIssues, ConfigError, createRuntimeConfig, type BaseRuntimeConfig } from "@team6083/ui"

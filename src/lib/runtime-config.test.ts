@@ -1,4 +1,4 @@
-import { ConfigError, loadRuntimeConfig, parseBaseConfig } from "./runtime-config.js"
+import { baseConfigIssues, ConfigError, loadRuntimeConfig, parseBaseConfig } from "./runtime-config.js"
 
 const valid = { apiBaseUrl: "https://api.example.test", oidc: { authority: "https://id.example.test/realms/x", clientId: "app-web", scope: "openid profile email" } }
 
@@ -12,6 +12,30 @@ function fetchReturning(response: Response | Error) {
 describe("parseBaseConfig", () => {
   it("accepts the common fields", () => {
     expect(parseBaseConfig(valid)).toEqual(valid)
+  })
+
+  it("accepts multiple named services", () => {
+    const apis = { orders: { baseUrl: valid.apiBaseUrl }, parts: { baseUrl: "https://parts.example.test" } }
+    expect(parseBaseConfig({ oidc: valid.oidc, apis }).apis).toEqual(apis)
+  })
+
+  it("requires exactly one API format", () => {
+    const apis = { orders: { baseUrl: valid.apiBaseUrl } }
+    expect(() => parseBaseConfig({ ...valid, apis })).toThrow(/exactly one/)
+    expect(() => parseBaseConfig({ oidc: valid.oidc })).toThrow(/exactly one/)
+  })
+
+  it.each([null, [], {}, "invalid"])("rejects invalid apis %j", (apis) => {
+    expect(() => parseBaseConfig({ oidc: valid.oidc, apis })).toThrow(/non-empty object/)
+  })
+
+  it("reports service and OIDC errors together", () => {
+    expect(baseConfigIssues({ apis: { orders: null, parts: { baseUrl: " " }, users: {} } })).toEqual([
+      "apis.orders.baseUrl is missing or empty",
+      "apis.parts.baseUrl is missing or empty",
+      "apis.users.baseUrl is missing or empty",
+      "oidc is missing",
+    ])
   })
 
   it("lists every problem at once", () => {
