@@ -94,7 +94,7 @@ export function LayoutPage() {
 
       <Example
         title="TitleBar"
-        description="A heading with what belongs beside it, wherever it sits: the page's one h1, a section, a card. level sets the heading (1–4) and its size. start goes before the title (a back button, an avatar), after right behind it (a status, a count, a refresh button), end on the right (the actions), and the description under the title, lined up with it. end never wraps, so on a phone the app keeps it short: here the buttons drop their text below sm. When the line runs out of room, after moves under the title; keepAfterInline keeps it beside the title and wraps the title instead, for a status that reads with it. It sets no margin: the container spaces it."
+        description="A heading with what belongs beside it, wherever it sits: the page's one h1, a section, a card. level sets the heading (1–4) and its size. start goes before the title (a back button, an avatar), after right behind it (a status, a count, a refresh button), end on the right (the actions), and the description under the title, lined up with it. The description wraps before the actions and stays the same distance from the title even with tall buttons. end never wraps, so on a phone the app keeps it short: here the buttons drop their text below sm. When the line runs out of room, after moves under the title; keepAfterInline keeps it beside the title and wraps the title instead, for a status that reads with it. It sets no margin: the container spaces it."
         code={`
 // The page's one heading
 <TitleBar
