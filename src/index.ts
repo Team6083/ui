@@ -42,8 +42,11 @@ export {
   ConfigError,
   loadRuntimeConfig,
   parseBaseConfig,
+  type BaseConfigOptions,
   type BaseRuntimeConfig,
   type LoadRuntimeConfigOptions,
+  type NamedApisRuntimeConfig,
+  type SingleApiRuntimeConfig,
 } from "./lib/runtime-config.js"
 
 // Layout, from OverHours

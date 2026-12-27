@@ -70,18 +70,27 @@ object. One named service is enough, for example
 `"apis": { "orders": { "baseUrl": "https://orders.example.org" } }`.
 Each service needs a non-blank `baseUrl`.
 
-`BaseRuntimeConfig` is now a union. After calling `parseBaseConfig`, check
-`config.apis` before reading named services. In the other branch,
-`config.apiBaseUrl` is a string. Use an intersection as below to add app fields.
+Pass `requires` to `parseBaseConfig` or `baseConfigIssues` to say what the app
+reads, so that a config it cannot run with shows the config error page:
+
+| `requires` | Accepts | Type |
+| --- | --- | --- |
+| `"apiBaseUrl"` | `apiBaseUrl` only | `SingleApiRuntimeConfig` |
+| `["orders", "parts"]` | `apis` with at least these services | `NamedApisRuntimeConfig<"orders" \| "parts">` |
+| omitted | Either form | `BaseRuntimeConfig`, the union of both: check `config.apis` before reading either |
+
+An app with only the common fields can use
+`parse: (raw) => parseBaseConfig(raw, { requires: ["orders", "parts"] })`. To add
+app fields, write a parser and use an intersection:
 
 ```tsx
 // src/config.ts
-import { baseConfigIssues, ConfigError, createRuntimeConfig, type BaseRuntimeConfig } from "@team6083/ui"
+import { baseConfigIssues, ConfigError, createRuntimeConfig, type SingleApiRuntimeConfig } from "@team6083/ui"
 
-export type AppConfig = BaseRuntimeConfig & { slackUrl: string }
+export type AppConfig = SingleApiRuntimeConfig & { slackUrl: string }
 
 function parseConfig(raw: unknown): AppConfig {
-  const issues = baseConfigIssues(raw)
+  const issues = baseConfigIssues(raw, { requires: "apiBaseUrl" })
   const slackUrl = (raw as Partial<AppConfig> | null)?.slackUrl
   if (typeof slackUrl !== "string" || slackUrl === "") issues.push("slackUrl is missing or empty")
   if (issues.length > 0) throw new ConfigError(issues)
