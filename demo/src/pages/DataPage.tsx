@@ -1,4 +1,4 @@
-import { Badge, Button, createListCollection, HStack, Link, Portal, Select, Stack, Text } from "@chakra-ui/react"
+import { Badge, Button, Card, CloseButton, createListCollection, Dialog, HStack, Link, Portal, Select, Stack, Text } from "@chakra-ui/react"
 import { DataTable, EmptyState, FactList, FilterBar, MemberAvatar, TitleBar, SelectionBar, toaster, Totals, type DataColumn, type DataSort } from "@team6083/ui"
 import { useEffect, useMemo, useState } from "react"
 import { LuCheck, LuEye, LuSearchX, LuShoppingCart, LuX } from "react-icons/lu"
@@ -190,6 +190,8 @@ const columns = [
 
       <CursorPaged />
 
+      <OnASurface />
+
       <Example
         title="Totals"
         description="Amounts that add up, right-aligned under a list; the emphasized line is what gets paid. Pick rows above to change it."
@@ -337,6 +339,63 @@ const columns = [
           pageSizes: [4, 8],
         }}
       />
+    </Example>
+  )
+}
+
+function OnASurface() {
+  const [selected, setSelected] = useState<string[]>([])
+  const table = (
+    <DataTable
+      aria-label="Items in a card or dialog"
+      rows={ITEMS.slice(0, 3)}
+      columns={COLUMNS.filter((c) => c.priority !== "secondary")}
+      getRowId={(item) => item.id}
+      selection={{ selected, onChange: setSelected }}
+      onRowClick={(item) => toaster.create({ title: `Opened ${item.name}` })}
+      emptyCell="—"
+    />
+  )
+
+  return (
+    <Example
+      title="DataTable in a card or dialog"
+      framed={false}
+      description="Rows have no background of their own, so the table takes the color of what it is on. Check the hover and a picked row in both color modes."
+      code={`
+<Card.Root size="sm">
+  <Card.Body>
+    <DataTable rows={rows} columns={columns} getRowId={(item) => item.id} />
+  </Card.Body>
+</Card.Root>
+`}
+    >
+      <Card.Root size="sm">
+        <Card.Body gap="3" alignItems="stretch">
+          {table}
+          <Dialog.Root size="lg">
+            <Dialog.Trigger asChild>
+              <Button size="sm" variant="outline" alignSelf="flex-start">
+                Open in a dialog
+              </Button>
+            </Dialog.Trigger>
+            <Portal>
+              <Dialog.Backdrop />
+              <Dialog.Positioner>
+                <Dialog.Content>
+                  <Dialog.Header>
+                    <Dialog.Title>Items</Dialog.Title>
+                  </Dialog.Header>
+                  <Dialog.Body>{table}</Dialog.Body>
+                  <Dialog.CloseTrigger asChild>
+                    <CloseButton size="sm" />
+                  </Dialog.CloseTrigger>
+                </Dialog.Content>
+              </Dialog.Positioner>
+            </Portal>
+          </Dialog.Root>
+        </Card.Body>
+      </Card.Root>
     </Example>
   )
 }

@@ -1,10 +1,13 @@
 import { createSystem, defaultConfig, defineConfig } from "@chakra-ui/react"
 import {
+  cardAnatomy,
   checkboxAnatomy,
   checkboxCardAnatomy,
   colorPickerAnatomy,
   comboboxAnatomy,
   datePickerAnatomy,
+  dialogAnatomy,
+  drawerAnatomy,
   numberInputAnatomy,
   pinInputAnatomy,
   radioCardAnatomy,
@@ -13,6 +16,7 @@ import {
   segmentGroupAnatomy,
   selectAnatomy,
   switchAnatomy,
+  tableAnatomy,
   tagAnatomy,
   tagsInputAnatomy,
 } from "@chakra-ui/react/anatomy"
@@ -72,6 +76,20 @@ function withIconButtons<R extends { base: Record<string, object> }>(recipe: R, 
   return { ...recipe, base: { ...recipe.base, ...Object.fromEntries(parts.map((part) => [part, { ...recipe.base[part], ...ICON_BUTTON }])) } }
 }
 
+// Table rows paint nothing, so a table takes the surface it is on: Chakra's `line` variant gives them
+// the page's `bg`, a black block in a dark card or dialog. A sticky header has to stay opaque, so each
+// surface names its color for it; without one it is the page's. An app's own surface can set it too.
+// The outline variant's header is muted, and stays so. `& tr`, not Chakra's `& :where(tr)`: it has to
+// outrank the row's own background.
+const surface = (color: string) => ({ "--table-header-bg": `colors.${color}` })
+const TABLE = {
+  slots: tableAnatomy.keys(),
+  variants: {
+    variant: { line: { row: { bg: "transparent" } }, outline: { header: surface("bg.muted") } },
+    stickyHeader: { true: { header: { "& tr": { bg: "var(--table-header-bg, {colors.bg})" } } } },
+  },
+}
+
 const config = defineConfig({
   theme: {
     recipes: {
@@ -79,6 +97,13 @@ const config = defineConfig({
       textarea: { base: READ_ONLY_BOX, variants: { variant: { subtle: READ_ONLY_SUBTLE_BOX } } },
     },
     slotRecipes: {
+      table: TABLE,
+      card: {
+        slots: cardAnatomy.keys(),
+        variants: { variant: { elevated: { root: surface("bg.panel") }, outline: { root: surface("bg.panel") }, subtle: { root: surface("bg.muted") } } },
+      },
+      dialog: { slots: dialogAnatomy.keys(), base: { content: surface("bg.panel") } },
+      drawer: { slots: drawerAnatomy.keys(), base: { content: surface("bg.panel") } },
       // Number and pin inputs copy Chakra's input recipe, so they need their own.
       // A number input marks only its input read-only, so the steppers look for it.
       numberInput: readOnlyBox(numberInputAnatomy.keys(), "input", [], {

@@ -58,4 +58,28 @@ describe("theme", () => {
     // Merged onto Chakra's recipe, not replacing it.
     expect(Object.keys(recipe?.base?.[part] ?? {}).length).toBeGreaterThan(1);
   });
+
+  it("leaves table rows without a background and keeps Chakra's table styles", () => {
+    const table = system.getSlotRecipe("table");
+    const line = table?.variants?.variant?.line;
+    expect(line?.row).toMatchObject({ bg: "transparent" });
+    expect(line?.cell).toMatchObject({ borderBottomWidth: "1px" });
+    expect(table?.base?.row).toMatchObject({ _selected: { bg: "colorPalette.subtle" } });
+  });
+
+  it("keeps a sticky table header opaque, in the color of its surface", () => {
+    const header = system.getSlotRecipe("table")?.variants?.stickyHeader?.true?.header as Record<string, object>;
+    expect(header["& :where(tr)"]).toMatchObject({ position: "sticky" });
+    // Not inside :where(), so it outranks the row's transparent background.
+    expect(header["& tr"]).toMatchObject({ bg: "var(--table-header-bg, {colors.bg})" });
+    expect(system.getSlotRecipe("table")?.variants?.variant?.outline?.header).toMatchObject({ "--table-header-bg": "colors.bg.muted", bg: "bg.muted" });
+    for (const name of ["dialog", "drawer"]) {
+      expect(system.getSlotRecipe(name)?.base?.content).toMatchObject({ "--table-header-bg": "colors.bg.panel", bg: "bg.panel" });
+    }
+    const card = system.getSlotRecipe("card")?.variants?.variant;
+    for (const variant of ["elevated", "outline", "subtle"]) {
+      const root = card?.[variant]?.root as Record<string, string>;
+      expect(root["--table-header-bg"]).toBe(`colors.${root.bg}`);
+    }
+  });
 });
