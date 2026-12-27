@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { useState } from "react"
 
 import { ApiError } from "../lib/api-error.js"
-import { ConfigError, parseBaseConfig } from "../lib/runtime-config.js"
+import { type BaseRuntimeConfig, ConfigError, parseBaseConfig } from "../lib/runtime-config.js"
 import { renderWithUi } from "../test-utils.js"
 import { apiErrorMessage } from "./api-error-message.js"
 import { AppCommitProvider, AppOutdatedBanner, useAppOutdated, useCommitCheckedFetch } from "./app-commit.js"
@@ -39,11 +39,15 @@ describe("ConfigErrorPage", () => {
 describe("createRuntimeConfig", () => {
   const config = { apiBaseUrl: "https://api.test", oidc: { authority: "https://id.test", clientId: "a", scope: "openid" } }
 
-  function ApiBase({ use }: { use: () => { apiBaseUrl: string } }) {
-    return <p>api: {use().apiBaseUrl}</p>
+  function ApiBase({ use }: { use: () => BaseRuntimeConfig }) {
+    const runtime = use()
+    return <p>api: {runtime.apiBaseUrl ?? runtime.apis.orders?.baseUrl}</p>
   }
 
-  it("renders the app once config.json is valid", async () => {
+  it.each([
+    config,
+    { oidc: config.oidc, apis: { orders: { baseUrl: config.apiBaseUrl } } },
+  ])("renders the app once config.json is valid", async (config) => {
     const fetchFn = vi.fn<typeof fetch>(async () => Response.json(config))
     const { RuntimeConfigProvider, useRuntimeConfig } = createRuntimeConfig({ parse: parseBaseConfig, fetch: fetchFn })
     renderWithUi(
@@ -64,7 +68,7 @@ describe("createRuntimeConfig", () => {
       </RuntimeConfigProvider>,
     )
     expect(await screen.findByRole("heading", { name: "Couldn't load the configuration" })).toBeInTheDocument()
-    expect(screen.getByText("apiBaseUrl is missing or empty")).toBeInTheDocument()
+    expect(screen.getByText("config.json must contain exactly one of apiBaseUrl or apis")).toBeInTheDocument()
     expect(screen.queryByText(/^api:/)).not.toBeInTheDocument()
   })
 })

@@ -62,18 +62,18 @@ export function TitleBar({ title, level = 2, size, start, after, description, en
   return (
     <HStack align="baseline" gap="1" {...rest}>
       {start != null && onFirstLine(start)}
-      <Stack gap="1" flex="1" minW="0">
-        <HStack align="baseline" gap="3">
-          <HStack align={keepAfterInline ? "baseline" : "center"} gap="2" wrap={keepAfterInline ? "nowrap" : "wrap"} flex="1" minW="0">
+      <HStack align="baseline" gap="3" flex="1" minW="0">
+        <Stack gap="1" flex="1" minW="0">
+          <HStack align={keepAfterInline ? "baseline" : "center"} gap="2" wrap={keepAfterInline ? "nowrap" : "wrap"} minW="0">
             <Heading as={`h${level}`} size={headingSize}>
               {title}
             </Heading>
             {after != null && (keepAfterInline ? onFirstLine(after) : <HStack gap="2" flexShrink={0}>{after}</HStack>)}
           </HStack>
-          {end != null && onFirstLine(end)}
-        </HStack>
-        {description != null && <Text color="fg.muted">{description}</Text>}
-      </Stack>
+          {description != null && <Text color="fg.muted">{description}</Text>}
+        </Stack>
+        {end != null && onFirstLine(end)}
+      </HStack>
     </HStack>
   )
 }

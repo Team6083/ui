@@ -233,6 +233,13 @@ describe("TitleBar", () => {
     expect(screen.getByRole("heading", { level: 4, name: "Details" })).toBeInTheDocument()
   })
 
+  it("keeps tall actions outside the title and description column", () => {
+    renderWithUi(<TitleBar level={4} title="Details" description="More information" end={<button>Edit</button>} />)
+    const column = screen.getByText("More information").parentElement
+    expect(column).toContainElement(screen.getByRole("heading", { name: "Details" }))
+    expect(column).not.toContainElement(screen.getByRole("button", { name: "Edit" }))
+  })
+
   it("keeps what sits beside the title out of the heading's name", () => {
     renderWithUi(
       <TitleBar

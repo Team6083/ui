@@ -65,14 +65,32 @@ Disable save buttons with `useAppOutdated()`. When the server returns
 
 ## Use it in a Vite SPA
 
+Alongside `oidc`, supply exactly one of `apiBaseUrl` or a non-empty `apis`
+object. One named service is enough, for example
+`"apis": { "orders": { "baseUrl": "https://orders.example.org" } }`.
+Each service needs a non-blank `baseUrl`.
+
+Pass `requires` to `parseBaseConfig` or `baseConfigIssues` to say what the app
+reads, so that a config it cannot run with shows the config error page:
+
+| `requires` | Accepts | Type |
+| --- | --- | --- |
+| `"apiBaseUrl"` | `apiBaseUrl` only | `SingleApiRuntimeConfig` |
+| `["orders", "parts"]` | `apis` with at least these services | `NamedApisRuntimeConfig<"orders" \| "parts">` |
+| omitted | Either form | `BaseRuntimeConfig`, the union of both: check `config.apis` before reading either |
+
+An app with only the common fields can use
+`parse: (raw) => parseBaseConfig(raw, { requires: ["orders", "parts"] })`. To add
+app fields, write a parser and use an intersection:
+
 ```tsx
 // src/config.ts
-import { baseConfigIssues, ConfigError, createRuntimeConfig, type BaseRuntimeConfig } from "@team6083/ui"
+import { baseConfigIssues, ConfigError, createRuntimeConfig, type SingleApiRuntimeConfig } from "@team6083/ui"
 
-export type AppConfig = BaseRuntimeConfig & { slackUrl: string }
+export type AppConfig = SingleApiRuntimeConfig & { slackUrl: string }
 
 function parseConfig(raw: unknown): AppConfig {
-  const issues = baseConfigIssues(raw)
+  const issues = baseConfigIssues(raw, { requires: "apiBaseUrl" })
   const slackUrl = (raw as Partial<AppConfig> | null)?.slackUrl
   if (typeof slackUrl !== "string" || slackUrl === "") issues.push("slackUrl is missing or empty")
   if (issues.length > 0) throw new ConfigError(issues)
