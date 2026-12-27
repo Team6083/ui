@@ -686,11 +686,12 @@ export function DataTable<T>({
                       data-selected={selected.has(id) ? "" : undefined}
                       _selected={{ bg: "brand.subtle/40" }}
                       // Not Table.Root's `interactive` variant: that would light up the group headings too.
-                      // A light hover, so the ⋯ button's darker one still shows on top of it.
+                      // Rows are transparent, so the hover is translucent to show on any surface: `bg.subtle` is the color
+                      // of a dark card, `bg.muted` that of a subtle one. The ⋯ button's own hover goes darker still.
                       // A picked row keeps its tint under the pointer, a shade darker.
                       {...(onRowClick && {
                         cursor: "pointer",
-                        _hover: { bg: "bg.subtle", _selected: { bg: "brand.subtle/60" } },
+                        _hover: { bg: "bg.emphasized/50", _selected: { bg: "brand.subtle/60" } },
                         onClick: (e: MouseEvent<HTMLTableRowElement>) => {
                           if (isRowOwnClick(e, overlayOpenAtPress.current)) onRowClick(row, e)
                         },
@@ -748,7 +749,7 @@ export function DataTable<T>({
                                   size="xs"
                                   variant="ghost"
                                   aria-label={m.rowActions}
-                                  // On a clickable row, which already lights up under the pointer, the button's own hover goes two steps darker.
+                                  // On a clickable row, which already lights up under the pointer, the button's own hover goes a step darker.
                                   {...(onRowClick && { _hover: { bg: "bg.emphasized" }, _expanded: { bg: "bg.emphasized" } })}
                                 >
                                   <LuEllipsis />
