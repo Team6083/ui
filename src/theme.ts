@@ -23,7 +23,7 @@ import {
 
 // Team theme on top of Chakra's defaults. Anything not defined here stays
 // Chakra's default; only override a token once the team has decided on it.
-// Fonts stay Chakra's system stack: no web font to load, nothing to add to font-src.
+// Fonts are the system's: no web font to load, nothing to add to font-src.
 
 // `brand` is the primary color: use colorPalette="brand" for the app's own
 // emphasis (today, the current user, primary actions) instead of naming a hue.
@@ -34,6 +34,10 @@ const SHADES = ["50", "100", "200", "300", "400", "500", "600", "700", "800", "9
 
 const ref = (shade: string) => `{colors.${BRAND_HUE}.${shade}}`
 const modes = (light: string, dark: string) => ({ value: { _light: light, _dark: dark } })
+
+// Chakra's font stack without the Inter it starts with, which showed only on
+// devices that happen to have Inter installed.
+const SYSTEM_FONTS = '-apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol"'
 
 // Read-only fields. Chakra gives a read-only field no look of its own, so it
 // passed for an editable one until someone typed into it. Here a read-only
@@ -130,6 +134,7 @@ const config = defineConfig({
       ratingGroup: { slots: ratingGroupAnatomy.keys(), base: { item: READ_ONLY_CURSOR } },
     },
     tokens: {
+      fonts: { heading: { value: SYSTEM_FONTS }, body: { value: SYSTEM_FONTS } },
       colors: {
         brand: Object.fromEntries(SHADES.map((s) => [s, { value: ref(s) }])),
       },
@@ -147,6 +152,16 @@ const config = defineConfig({
           focusRing: modes("{colors.brand.500}", "{colors.brand.500}"),
           border: modes("{colors.brand.500}", "{colors.brand.400}"),
         },
+        // Chakra's own shades here are under 4.5:1 (WCAG AA) for text: status
+        // text on a light page, and white on a green or a light mode orange fill.
+        // The dark mode values that pass are Chakra's, repeated.
+        fg: {
+          error: modes("{colors.red.700}", "{colors.red.400}"),
+          warning: modes("{colors.orange.700}", "{colors.orange.300}"),
+          success: modes("{colors.green.700}", "{colors.green.300}"),
+        },
+        green: { solid: modes("{colors.green.700}", "{colors.green.700}") },
+        orange: { solid: modes("{colors.orange.700}", "{colors.orange.500}") },
       },
     },
   },

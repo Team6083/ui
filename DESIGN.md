@@ -46,7 +46,7 @@ the rules are for what each app builds on top of them.
 
 ## Type
 
-- Chakra's system font stack; no web fonts.
+- The system's fonts (Chakra's stack without Inter); no web fonts.
 - Every heading with something beside it is a `TitleBar`. One `level={1}`
   per page (`3xl`, `2xl` on a phone); sections are the default `level={2}` (`xl`), cards and
   dialogs `level={3}` (`md`). The app name in the header is `xl`, two steps below the
