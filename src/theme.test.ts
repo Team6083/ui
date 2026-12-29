@@ -16,6 +16,50 @@ describe("theme", () => {
     }
   });
 
+  it("uses the system's fonts, without Inter", () => {
+    for (const font of ["heading", "body"]) {
+      const stack = String(system.token(`fonts.${font}`));
+      expect(stack).toMatch(/^-apple-system/);
+      expect(stack).not.toContain("Inter");
+    }
+  });
+
+  // Follows a color token to its hex value in one mode.
+  const hexOf = (name: string, mode: "_light" | "_dark"): string => {
+    const token = system.tokens.getByName(`colors.${name}`);
+    const value = String(token?.extensions.conditions?.[mode] ?? token?.originalValue ?? name);
+    const ref = /^\{colors\.(.+)\}$/.exec(value)?.[1] ?? (value === "white" || value === "black" ? value : undefined);
+    return ref && ref !== name ? hexOf(ref, mode) : value;
+  };
+  const luminance = (hex: string) => {
+    const digits = hex.length === 4 ? [...hex.slice(1)].map((c) => c + c).join("") : hex.slice(1);
+    const [r, g, b] = [0, 2, 4].map((i) => {
+      const c = parseInt(digits.slice(i, i + 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  const contrast = (a: string, b: string) => {
+    const [dark, light] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+    return (light! + 0.05) / (dark! + 0.05);
+  };
+
+  it.each([
+    ["fg.error", ["bg", "bg.panel", "bg.error"]],
+    ["fg.warning", ["bg", "bg.panel", "bg.warning"]],
+    ["fg.success", ["bg", "bg.panel", "bg.success"]],
+    ["green.contrast", ["green.solid"]],
+    ["orange.contrast", ["orange.solid"]],
+    ["red.contrast", ["red.solid"]],
+    ["brand.contrast", ["brand.solid"]],
+  ])("keeps %s readable (4.5:1) in both color modes", (text, grounds) => {
+    for (const mode of ["_light", "_dark"] as const) {
+      for (const ground of grounds) {
+        expect(contrast(hexOf(text, mode), hexOf(ground, mode)), `${text} on ${ground}, ${mode}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
   it("gives Chakra's small icon buttons the pointer like every other button", () => {
     const slots = { combobox: ["trigger", "clearTrigger"], select: ["clearTrigger"], tag: ["closeTrigger"], datePicker: ["trigger", "clearTrigger"] };
     for (const [recipe, names] of Object.entries(slots)) {

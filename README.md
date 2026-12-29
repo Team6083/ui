@@ -235,8 +235,12 @@ With react-router: `renderLink={(href, children) => <Link to={href}>{children}</
 
 `brand` is the primary color: use `colorPalette="brand"` for the app's own
 emphasis (today, the current user, primary actions) instead of naming a hue.
-The team has no brand color yet, so it points at Chakra's blue. Every other
-token is Chakra's default until the team decides otherwise.
+The team has no brand color yet, so it points at Chakra's blue.
+
+A few of Chakra's tokens are changed: `fg.error`, `fg.warning`, `fg.success`,
+`green.solid` and `orange.solid` are darker, so text in them or on them has at
+least 4.5:1 contrast, and the font stack leaves out Inter. Every other token is
+Chakra's default until the team decides otherwise.
 
 ## Versions
 
